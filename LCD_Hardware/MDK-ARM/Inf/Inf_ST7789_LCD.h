@@ -82,7 +82,7 @@
 //=============================================================================
 // 1. 像素格式 COLMOD (3Ah)
 #define ST7789_12BIT_RGB444      0x03    // 12bit 色彩
-#define ST7789_16BIT_RGB565      0x05    // 16bit RGB565（最常用）
+#define ST7789_16BIT_RGB565      0x55    // 16bit RGB565（最常用）
 #define ST7789_18BIT_RGB666      0x06    // 18bit 色彩
 
 // 2. 帧率设置 FRCTRL2 (C6h)

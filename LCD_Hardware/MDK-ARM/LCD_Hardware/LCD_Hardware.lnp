@@ -39,8 +39,8 @@
 "lcd_hardware\app.o"
 "lcd_hardware\inf_st7785_lcd.o"
 "lcd_hardware\inf_st7789_lcd.o"
-"lcd_hardware\inf_ft6236.o"
 "lcd_hardware\inf_touch_gesture.o"
+"lcd_hardware\inf_ft6236.o"
 "lcd_hardware\i2c.o"
 "lcd_hardware\bsp_st7785_spi.o"
 "lcd_hardware\croutine.o"
@@ -63,6 +63,8 @@
 "lcd_hardware\gui_x_freertos.o"
 "lcd_hardware\editmodule.o"
 "lcd_hardware\show_image.o"
+"lcd_hardware\gui_frame_button_count.o"
+"lcd_hardware\gui_win_button_count.o"
 "lcd_hardware\debug.o"
 --library_type=microlib --strict --scatter "LCD_Hardware\LCD_Hardware.sct"
 --summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols

@@ -6,7 +6,7 @@
 * 返回参数 ：无
 * 注意事项 ：
 *****************************************************/
-
+#include "iwdg.h"
 void FT6236_Start(void)					
 {
 	//SDA_OUT();     		//sda线输出
@@ -243,10 +243,8 @@ void FT6236_Init(void)
 	// GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU; 	//设置成浮空输入	
 	// GPIO_Init(GPIOC,&GPIO_InitStructure);					//初始化对应GPIOC	
 	// GPIO_SetBits(GPIOC,GPIO_Pin_6);	
-	//HAL_GPIO_WritePin(FT6236U_INT_GPIO_Port, FT6236U_INT_Pin, GPIO_PIN_RESET);
 	FT6236_RST_LOW;
 	HAL_Delay(50);
-	//HAL_GPIO_WritePin(FT6236U_INT_GPIO_Port, FT6236U_INT_Pin, GPIO_PIN_SET);
 	FT6236_RST_HIGH;
 	HAL_Delay(100);
 	FT6236_SDA_HIGH;
@@ -256,7 +254,7 @@ void FT6236_Init(void)
 	FT6236_WR_Reg(FT_DEVIDE_MODE,&temp,1);	//进入正常操作模式 
  	temp=22;								//触摸有效值，22，越小越灵敏	
  	FT6236_WR_Reg(FT_ID_G_THGROUP,&temp,1);	//设置触摸有效值
- 	temp=12;								//激活周期，不能小于12，最大14
+	temp=12;								//激活周期，不能小于12，最大14
  	FT6236_WR_Reg(FT_ID_G_PERIODACTIVE,&temp,1); 
 /******************************************************/
 }

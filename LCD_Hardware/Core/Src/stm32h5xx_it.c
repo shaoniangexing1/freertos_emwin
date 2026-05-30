@@ -46,6 +46,7 @@
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN PV */
 uint8_t key1_pressed = 0;
+extern TaskHandle_t TOUCH_Task_Handler;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -62,7 +63,6 @@ uint8_t key1_pressed = 0;
 extern SPI_HandleTypeDef hspi2;
 extern UART_HandleTypeDef huart1;
 extern TIM_HandleTypeDef htim2;
-extern TaskHandle_t TOUCH_Task_Handler;
 
 /* USER CODE BEGIN EV */
 extern void xPortSysTickHandler(void);
@@ -92,7 +92,51 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+/* 禁止中断 */
+    __disable_irq();
 
+    /* 读取故障寄存器 */
+    uint32_t hfsr = SCB->HFSR;
+    uint32_t cfsr = SCB->CFSR;
+    uint32_t mmfar = SCB->MMFAR;
+    uint32_t bfar = SCB->BFAR;
+    uint32_t afsr = SCB->AFSR;
+
+    /* 获取当前堆栈指针 */
+    uint32_t sp = __get_PSP();
+    if ((__get_IPSR() != 0) || (SCB->CFSR & SCB_CFSR_MMARVALID_Msk)) {
+        sp = __get_MSP();
+    }
+
+    /* 从堆栈提取寄存器 */
+    uint32_t frame[8];
+    for (int i = 0; i < 8; i++) frame[i] = ((uint32_t *)sp)[i];
+
+    /* 使用 printf 输出故障信息 */
+    printf("\n!!! Hard Fault !!!\n");
+    printf("HFSR = 0x%08X\n", hfsr);
+    printf("CFSR = 0x%08X\n", cfsr);
+    printf("MMFAR = 0x%08X\n", mmfar);
+    printf("BFAR = 0x%08X\n", bfar);
+    printf("AFSR = 0x%08X\n", afsr);
+    printf("SP = 0x%08X\n", sp);
+    printf("R0 = 0x%08X\n", frame[0]);
+    printf("R1 = 0x%08X\n", frame[1]);
+    printf("R2 = 0x%08X\n", frame[2]);
+    printf("R3 = 0x%08X\n", frame[3]);
+    printf("R12 = 0x%08X\n", frame[4]);
+    printf("LR = 0x%08X\n", frame[5]);
+    printf("PC = 0x%08X\n", frame[6]);
+    printf("PSR = 0x%08X\n", frame[7]);
+
+    /* 解析 CFSR */
+    if (cfsr & SCB_CFSR_IBUSERR_Msk)    printf(" -> I-Bus Error\n");
+    if (cfsr & SCB_CFSR_PRECISERR_Msk)  printf(" -> Precise Data Bus Error\n");
+    if (cfsr & SCB_CFSR_IMPRECISERR_Msk) printf(" -> Imprecise Data Bus Error\n");
+    if (cfsr & SCB_CFSR_UNSTKERR_Msk)   printf(" -> Unstacking Error\n");
+    if (cfsr & SCB_CFSR_STKERR_Msk)     printf(" -> Stacking Error\n");
+    //if (cfsr & SCB_CFSR_LSERR_Msk)      printf(" -> MPU/Load-Store Error\n");
+    if (cfsr & SCB_CFSR_DIVBYZERO_Msk)  printf(" -> Divide By Zero\n");
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
   {
@@ -149,7 +193,7 @@ void UsageFault_Handler(void)
 /**
   * @brief This function handles System service call via SWI instruction.
   */
-void S1VC_Handler(void)
+void SVC_Han1dler(void)
 {
   /* USER CODE BEGIN SVCall_IRQn 0 */
 
@@ -175,7 +219,7 @@ void DebugMon_Handler(void)
 /**
   * @brief This function handles Pendable request for system service.
   */
-void PendSV_Ha1ndler(void)
+void PendSV_H1andler(void)
 {
   /* USER CODE BEGIN PendSV_IRQn 0 */
 
@@ -188,7 +232,7 @@ void PendSV_Ha1ndler(void)
 /**
   * @brief This function handles System tick timer.
   */
-void SysTick_H1andler(void)
+void SysTick_Han1dler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
 

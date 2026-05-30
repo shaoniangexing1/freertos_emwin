@@ -1579,14 +1579,14 @@
               <FilePath>.\Inf\Inf_ST7789_LCD.c</FilePath>
             </File>
             <File>
-              <FileName>Inf_FT6236.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Inf\Inf_FT6236.c</FilePath>
-            </File>
-            <File>
               <FileName>Inf_Touch_gesture.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Inf\Inf_Touch_gesture.c</FilePath>
+            </File>
+            <File>
+              <FileName>Inf_FT6236.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Inf\Inf_FT6236.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1732,6 +1732,16 @@
               <FileName>Show_Image.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Middel\emwin\GUI_NEW_Block\Show_Image.c</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Frame_Button_count.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\emwin\GUI_NEW_Screen\GUI_Frame_Button_count.c</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Win_Button_count.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\emwin\GUI_NEW_Screen\GUI_Win_Button_count.c</FilePath>
             </File>
           </Files>
         </Group>

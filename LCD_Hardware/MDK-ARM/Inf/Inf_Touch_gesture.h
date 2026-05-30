@@ -1,24 +1,11 @@
-#ifndef TOUCH_GESTURE_H
-#define TOUCH_GESTURE_H
+#ifndef __INF_TOUCH_GESTURE_H
+#define __INF_TOUCH_GESTURE_H
 
 #include "stdint.h"
 #include "stdbool.h"
 #include "Inf_FT6236.h"
+#include "ComGlobal.h"
 
-/*********************************************************************
- *
- *  手势类型定义
- *
- *********************************************************************/
-typedef enum {
-    GESTURE_NONE = 0,      // 无手势
-    GESTURE_SHORT_PRESS,   // 短按
-    GESTURE_LONG_PRESS,    // 长按
-    GESTURE_SWIPE_LEFT,    // 左滑
-    GESTURE_SWIPE_RIGHT,   // 右滑
-    GESTURE_SWIPE_UP,      // 上滑
-    GESTURE_SWIPE_DOWN     // 下滑
-} GestureType;
 
 /*********************************************************************
  *
@@ -57,4 +44,4 @@ void Gesture_Update(bool pressed, int x, int y);
  */
 void Gesture_RegisterCallback(GestureCallback callback);
 
-#endif /* TOUCH_GESTURE_H */
+#endif /* INF_TOUCH_GESTURE_H */

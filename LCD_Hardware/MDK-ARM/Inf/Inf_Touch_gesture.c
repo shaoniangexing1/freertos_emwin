@@ -1,6 +1,7 @@
 #include "Inf_touch_gesture.h"
 #include <stdlib.h>
 
+
 /*********************************************************************
  *
  *  手势阈值配置（根据你的屏幕和需求调整）
@@ -36,7 +37,9 @@ static GestureState g_gesture_state = {0};
  *********************************************************************/
 void Gesture_Init(GestureCallback callback)
 {
-    FT6236_Init();
+    
+    
+    
     g_gesture_state.pressed = false;
     g_gesture_state.start_time = 0;
     g_gesture_state.start_x = 0;

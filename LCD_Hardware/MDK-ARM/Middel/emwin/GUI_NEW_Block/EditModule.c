@@ -89,16 +89,16 @@ static void _cbDialog(WM_MESSAGE *pMsg)
         // 标题：白色字体
         // --------------------------
         hWin = WM_GetDialogItem(hDlg, ID_TEXT_TITLE);
-        TEXT_SetFont(hWin, &GUI_Font6x8);
+        TEXT_SetFont(hWin,GUI_FONT_32_1);
         TEXT_SetTextColor(hWin, GUI_BLACK);
         TEXT_SetTextAlign(hWin, GUI_TA_LEFT | GUI_TA_VCENTER);
-        TEXT_SetText(hWin, "EDIT_TEXT"); // <-- 设置标题文本
+        TEXT_SetText(hWin, "EDIT_TEXT_TITLE"); // <-- 设置标题文本
 
         // --------------------------
         // 编辑框：黑底白字
         // --------------------------
         hWin = WM_GetDialogItem(hDlg, ID_EDIT_INPUT);
-        EDIT_SetFont(hWin, &GUI_Font6x8);      // 只能使用这个字号的字体
+        EDIT_SetFont(hWin, GUI_FONT_32_1);      // 只能使用这个字号的字体
         EDIT_SetBkColor(hWin, 0, GUI_WHITE);   // 背景黑
         EDIT_SetTextColor(hWin, 0, GUI_BLACK); // 字体白GUI_BLACK
         EDIT_SetTextAlign(hWin, GUI_TA_CENTER | GUI_TA_VCENTER);

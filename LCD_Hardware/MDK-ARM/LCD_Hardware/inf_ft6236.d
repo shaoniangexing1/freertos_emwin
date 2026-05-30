@@ -39,4 +39,5 @@ lcd_hardware/inf_ft6236.o: Inf\Inf_FT6236.c Inf\Inf_FT6236.h \
   Middel\freertos\include\deprecated_definitions.h \
   Middel\freertos\portable\portmacro.h \
   Middel\freertos\include\mpu_wrappers.h Middel\freertos\include\task.h \
-  Middel\freertos\include\list.h Com\Debug.h ..\Core\Inc\usart.h
+  Middel\freertos\include\list.h Com\Debug.h ..\Core\Inc\usart.h \
+  ..\Core\Inc\iwdg.h

@@ -21,4 +21,7 @@ lcd_hardware/show_image.o: Middel\emwin\GUI_NEW_Block\Show_Image.c \
   Middel\emwin\Inc\QRCODE.h Middel\emwin\Inc\RADIO.h \
   Middel\emwin\Inc\ROTARY.h Middel\emwin\Inc\SLIDER.h \
   Middel\emwin\Inc\SPINBOX.h Middel\emwin\Inc\SWIPELIST.h \
-  Middel\emwin\Inc\SWITCH.h Middel\emwin\Inc\TREEVIEW.h
+  Middel\emwin\Inc\SWITCH.h Middel\emwin\Inc\TREEVIEW.h \
+  ..\Drivers\CMSIS\Device\ST\STM32H5xx\Include\stm32h562xx.h \
+  ..\Drivers\CMSIS\Include\core_cm33.h \
+  ..\Drivers\CMSIS\Device\ST\STM32H5xx\Include\system_stm32h5xx.h

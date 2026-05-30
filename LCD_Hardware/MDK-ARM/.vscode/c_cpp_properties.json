@@ -26,7 +26,8 @@
                 "c:\\Apps\\Keil543\\Arm\\ARM\\ARMCLANG\\include\\libcxx",
                 "c:\\Code\\Embedded\\workspace\\STM32H562\\freertos_emwin\\LCD_Hardware\\MDK-ARM",
                 "c:\\Code\\Embedded\\workspace\\STM32H562\\freertos_emwin\\LCD_Hardware\\Core\\Src",
-                "c:\\Code\\Embedded\\workspace\\STM32H562\\freertos_emwin\\LCD_Hardware\\Drivers\\STM32H5xx_HAL_Driver\\Src"
+                "c:\\Code\\Embedded\\workspace\\STM32H562\\freertos_emwin\\LCD_Hardware\\Drivers\\STM32H5xx_HAL_Driver\\Src",
+                "c:\\Code\\Embedded\\workspace\\STM32H562\\freertos_emwin\\LCD_Hardware\\MDK-ARM\\Middel\\emwin\\GUI_NEW_Screen"
             ],
             "defines": [
                 "USE_HAL_DRIVER",

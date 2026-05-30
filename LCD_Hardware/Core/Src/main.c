@@ -101,12 +101,12 @@ void DWT_Init(void)
 {
     // 1. 使能CoreSight调试模块全局开关（Cortex-M33与M4完全兼容）
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-    
+        // 3. 清零计数器（可选，不影响溢出处理）
+    DWT->CYCCNT = 0;
     // 2. 使能CYCCNT周期计数器
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
     
-    // 3. 清零计数器（可选，不影响溢出处理）
-    DWT->CYCCNT = 0;
+
     
     // 4. H562额外：可选使能ITM模块（用于printf调试输出）
     // ITM->TCR |= ITM_TCR_ITMENA_Msk;
