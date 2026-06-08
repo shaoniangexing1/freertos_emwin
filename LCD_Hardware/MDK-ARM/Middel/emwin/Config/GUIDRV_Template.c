@@ -26,6 +26,7 @@
 #include "LCD_ConfDefaults.h"
 #include "stdio.h"
 #include "ComGlobal.h"
+
 #ifdef defined(LCD_SELECT) && (LCD_SELECT == COM_LCD_BSP_ST7785)
 
 // 声明外部显存指针（在 LCDConf.c 中定义）

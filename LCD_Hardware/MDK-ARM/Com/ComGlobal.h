@@ -10,6 +10,12 @@
 #include "stdio.h"
 #include "DIALOG.h"
 #include "stm32h562xx.h"
+#include "iwdg.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#define HARDWARE_VERSION               "V1.0.0"
+#define SOFTWARE_VERSION               "V0.1.0"
+
 
 #define COM_LCD_BSP_ST7789  0 //240*240电容屏
 #define COM_LCD_BSP_ST7785  1 //128*64单色屏
@@ -31,9 +37,10 @@ typedef enum{
 
 // 事件结构体
 typedef struct {
+		uint8_t event_status;
     EventType type;
     uint8_t event;  //事件，长按短按，接受发送等  
-	uint8_t data_v;
+	  uint8_t data_v;
     int x;             // 触摸X
     int y;             // 触摸Y
 } EventMsg;
@@ -53,11 +60,13 @@ typedef enum {
     GESTURE_SWIPE_DOWN     // 下滑
 } GestureType;
 
+#define MY_WM_KEY  (WM_USER+0x100)
 
 WM_HWIN EditModule_Create(void);
 void Emwin_Show_Image(char* File_src,ImageType type,U8 x,U8 y);
 WM_HWIN emwin_CreateFramewin_Button(void);
 WM_HWIN emwin_CreateWindow_Button(void);
+
 
 void set_fatherwin(void);
 

@@ -23,6 +23,7 @@
 
 #include "DIALOG.h"
 #include "ComGlobal.h"
+#include "stm32h5xx_hal.h"
 /*********************************************************************
 *
 *       Defines
@@ -42,6 +43,9 @@
 #define ID_IMAGE_0        (GUI_ID_USER + 0x0A)
 
 #define ID_IMAGE_0_IMAGE_0 0x00
+static uint8_t but_value1 = 0;
+static uint8_t but_value2 = 0;
+extern WM_HWIN hPublicWin; 
 
 // USER START (Optionally insert additional defines)
 // USER END
@@ -128,7 +132,9 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
   int          Id;
   // USER START (Optionally insert additional variables)
   // USER END
-
+  char temp[10];
+    GestureType Gesture_type;
+    uint8_t gesture_x, gesture_y;
   switch (pMsg->MsgId) {
   case WM_INIT_DIALOG:
     //
@@ -170,7 +176,7 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
     //
     // Initialization of 'Text'
     //
-    hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_2);
+    hItem = WM_GetDialogItem(pMsg->hWin,  ID_TEXT_2);
     TEXT_SetFont(hItem, GUI_FONT_24_1);
     TEXT_SetText(hItem, "0");
     TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
@@ -195,42 +201,148 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 		IMAGE_SetBitmap(hItem, &bmbackgraound2);
     // USER START (Optionally insert additional code for further widget initialization)
     // USER END
+    but_value1=0;
+    but_value2=0;
     break;
+    case MY_WM_KEY:
+        NCode = pMsg->Data.v;
+        Gesture_type = NCode >> 16 & 0xFF;
+        gesture_x = (NCode >> 8) & 0xFF;
+        gesture_y = NCode & 0xFF;
+        //printf("Gesture_type:%d,gesture_x:%d,gesture_y:%d\r\n", Gesture_type, gesture_x, gesture_y);
+        HAL_IWDG_Refresh(&hiwdg); // 刷新标立看门狗
+        switch (Gesture_type)
+        {
+        case GESTURE_SHORT_PRESS: // 短按
+                                  // printf("短按\n");
+            if (gesture_y >= 190 && gesture_y <= 235)
+            {
+                if (gesture_x >= 5 && gesture_x <= 117)
+                {
+                    if (++but_value1 > 100)
+                    {
+                        but_value1 = 0;
+                    }
+                    break;
+                }
+                if (gesture_x >= 123 && gesture_x <= 236)
+                {
+                    if (++but_value2 > 100)
+                    {
+                        but_value2 = 0;
+                    }
+                }
+            }
+            break;
+
+        case GESTURE_LONG_PRESS: // 长按
+                                 // printf("长按\n");
+             if (gesture_y >= 190 && gesture_y <= 235)
+            {
+                if (gesture_x >= 5 && gesture_x <= 117)
+                {
+                  but_value1+=10;
+                    if (but_value1 > 100)
+                    {
+                        but_value1 = 0;
+                    }
+                    break;
+                }
+                if (gesture_x >= 123 && gesture_x <= 236)
+                {
+                  but_value2+=10;
+                    if (but_value2 > 100)
+                    {
+                        but_value2 = 0;
+                    }
+                }
+            }
+            break;
+
+        case GESTURE_SWIPE_LEFT: // 左滑
+           // printf("左滑\n");
+            if (hPublicWin != 0)
+            {
+                WM_DeleteWindow(hPublicWin);
+                hPublicWin = 0; // 【必加！清空句柄，杜绝脏指针】
+            }
+           // WM_Exec(); // 完成销毁绘图
+            hPublicWin = emwin_CreateFramewin_Button();
+            //WM_Exec();
+            HAL_Delay(1);
+            LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
+goto ret;
+            break;
+
+        case GESTURE_SWIPE_RIGHT: // 右滑
+                                  // printf("右滑\n");
+            break;
+
+        case GESTURE_SWIPE_UP: // 上滑
+                               // printf("上滑\n");
+                               if (gesture_y >= 190 && gesture_y <= 235)
+            {
+                if (gesture_x >= 5 && gesture_x <= 117)
+                {
+                  but_value1+=5;
+                    if (but_value1 > 100)
+                    {
+                        but_value1 = 0;
+                    }
+                    break;
+                }
+               
+            }
+            
+            break;
+
+        case GESTURE_SWIPE_DOWN: // 下滑
+                                 // printf("下滑\n");
+            if (gesture_y >= 190 && gesture_y <= 235)
+            {
+                if (gesture_x >= 5 && gesture_x <= 117)
+                {
+                  but_value2+=5;
+                    if (but_value2 > 100)
+                    {
+                        but_value2 = 0;
+                    }
+                    break;
+                }
+               
+            }
+
+            break;
+
+        default:
+            break;
+        }
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_2);
+        // TEXT_SetFont(hItem, GUI_FONT_20_1);
+        // TEXT_SetTextAlign(hItem, GUI_TA_LEFT | GUI_TA_VCENTER);
+        sprintf(temp, "%d", but_value1);
+        TEXT_SetText(hItem, temp);
+        //
+        // Initialization of 'count2value'
+        //
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_TEXT_4);
+        // TEXT_SetFont(hItem, GUI_FONT_20_1);
+        sprintf(temp, "%d", but_value2);
+        TEXT_SetText(hItem, temp);
+
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_0);
+        // PROGBAR_SetFont(hItem, GUI_FONT_13_1);
+        // PROGBAR_SetMinMax(hItem, 0, 100);  // 范围0~100
+        PROGBAR_SetValue(hItem, but_value1); // 初始0
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_1);
+        // PROGBAR_SetFont(hItem, GUI_FONT_13_1);
+        // PROGBAR_SetMinMax(hItem, 0, 100);  // 范围0~100
+        PROGBAR_SetValue(hItem, but_value2); // 初始0
+        LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
+				
+ ret:   break;
   case WM_NOTIFY_PARENT:
-    Id    = WM_GetId(pMsg->hWinSrc);
-    NCode = pMsg->Data.v;
-    switch(Id) {
-    case ID_BUTTON_0: // Notifications sent by 'Button1'
-      switch(NCode) {
-      case WM_NOTIFICATION_CLICKED:
-        // USER START (Optionally insert code for reacting on notification message)
-        // USER END
-        break;
-      case WM_NOTIFICATION_RELEASED:
-        // USER START (Optionally insert code for reacting on notification message)
-        // USER END
-        break;
-      // USER START (Optionally insert additional code for further notification handling)
-      // USER END
-      }
-      break;
-    case ID_BUTTON_1: // Notifications sent by 'Button'
-      switch(NCode) {
-      case WM_NOTIFICATION_CLICKED:
-        // USER START (Optionally insert code for reacting on notification message)
-        // USER END
-        break;
-      case WM_NOTIFICATION_RELEASED:
-        // USER START (Optionally insert code for reacting on notification message)
-        // USER END
-        break;
-      // USER START (Optionally insert additional code for further notification handling)
-      // USER END
-      }
-      break;
-    // USER START (Optionally insert additional code for further Ids)
-    // USER END
-    }
+   
     break;
   // USER START (Optionally insert additional message handling)
   // USER END

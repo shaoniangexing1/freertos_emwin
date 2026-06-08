@@ -118,6 +118,7 @@
 void ST7789_LCD_WR_DATA8(uint8_t dat);
 
 void ST7789_LCD_WR_DATA(uint16_t dat);
+void ST7789_LCD_WR_DATA_BUFFER(const uint16_t *pData, uint32_t pixelCount);
 
 void ST7789_LCD_Address_Set(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2);
 void ST7789_LCD_Clear(uint16_t Color);

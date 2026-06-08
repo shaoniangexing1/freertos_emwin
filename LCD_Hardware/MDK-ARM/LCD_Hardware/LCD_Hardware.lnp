@@ -66,6 +66,8 @@
 "lcd_hardware\gui_frame_button_count.o"
 "lcd_hardware\gui_win_button_count.o"
 "lcd_hardware\debug.o"
+"lcd_hardware\cm_backtrace.o"
+"lcd_hardware\cmb_fault.o"
 --library_type=microlib --strict --scatter "LCD_Hardware\LCD_Hardware.sct"
 --summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols
 --info sizes --info totals --info unused --info veneers

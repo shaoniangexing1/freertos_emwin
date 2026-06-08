@@ -26,6 +26,7 @@
 #include "task.h"
 #include "stdio.h"
 #include "Inf_FT6236.h"
+#include "cm_backtrace.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -89,9 +90,17 @@ void NMI_Handler(void)
 /**
   * @brief This function handles Hard fault interrupt.
   */
-void HardFault_Handler(void)
+void HardFault_Ha12ndler(void)
 {
+	
   /* USER CODE BEGIN HardFault_IRQn 0 */
+	// 获取当前栈指针 (SP)
+    uint32_t sp = __get_MSP();      // 主栈指针
+    // 或者如果使用了进程栈: uint32_t sp = __get_PSP();
+    
+    // 获取链接寄存器 (LR)
+    //uint32_t lr = __get_LR();
+	//cm_backtrace_fault();
 /* 禁止中断 */
     __disable_irq();
 
@@ -103,7 +112,7 @@ void HardFault_Handler(void)
     uint32_t afsr = SCB->AFSR;
 
     /* 获取当前堆栈指针 */
-    uint32_t sp = __get_PSP();
+    //uint32_t sp = __get_PSP();
     if ((__get_IPSR() != 0) || (SCB->CFSR & SCB_CFSR_MMARVALID_Msk)) {
         sp = __get_MSP();
     }
@@ -193,7 +202,7 @@ void UsageFault_Handler(void)
 /**
   * @brief This function handles System service call via SWI instruction.
   */
-void SVC_Han1dler(void)
+void SVC_Hand1ler(void)
 {
   /* USER CODE BEGIN SVCall_IRQn 0 */
 
@@ -219,7 +228,7 @@ void DebugMon_Handler(void)
 /**
   * @brief This function handles Pendable request for system service.
   */
-void PendSV_H1andler(void)
+void PendSV_Han1dler(void)
 {
   /* USER CODE BEGIN PendSV_IRQn 0 */
 

@@ -167,7 +167,7 @@ void LCD_X_Config(void)
 int LCD_X_DisplayDriver(unsigned LayerIndex, unsigned Cmd, void *pData)
 {
 
-    printf("LCD_X_DisplayDriver: cmd=%d\n", Cmd);
+    //printf("LCD_X_DisplayDriver: cmd=%d\n", Cmd);
     (void)LayerIndex;
     switch (Cmd)
     {
@@ -182,19 +182,14 @@ int LCD_X_DisplayDriver(unsigned LayerIndex, unsigned Cmd, void *pData)
         // // 方法1：逐行发送（最快）
          //printf("XSIZE=%d, YSIZE=%d\n", XSIZE_PHYS, YSIZE_PHYS);
         uint16_t start_tim=HAL_GetTick();
-        LCD_X_SHOWBUFFER_INFO * pInfo = (LCD_X_SHOWBUFFER_INFO *)pData;
         for (int y = 0; y < YSIZE_PHYS; y++)
         {
             ST7789_LCD_Address_Set(y, 0, y, YSIZE_PHYS - 1);//设置内容方向
             U16 *pLine = &_aColorBuffer[y * XSIZE_PHYS];
-            for (int x = 0; x < XSIZE_PHYS; x++)
-            {
-                ST7789_LCD_WR_DATA(*pLine++);
-   
-            }
+            ST7789_LCD_WR_DATA_BUFFER(pLine, XSIZE_PHYS);
         }
         uint16_t end_tim=HAL_GetTick();
-        printf("LCD_X_SHOWBUFFER time=%d ms\n", end_tim-start_tim);
+       // printf("LCD_X_SHOWBUFFER time=%d ms\n", end_tim-start_tim);
          // 方法2：一次性发送整个缓冲区（较慢，适合小屏）
 
     

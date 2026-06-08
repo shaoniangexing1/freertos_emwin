@@ -150,6 +150,8 @@ extern uint32_t FreeRTOSRunTimeTicks;
 #define vPortSVCHandler                                 SVC_Handler
 #define xPortSysTickHandler                             SysTick_Handler
 
+#define configRECORD_STACK_HIGH_ADDRESS      ( 1 )   // 用于记录栈的最高地址
+//#define configUSE_TRACE_FACILITY             ( 1 )   // 用于获取任务名称
 /* 断言 */
 #define vAssertCalled(char, int) printf("Error: %s, %d\r\n", char, int)
 #define configASSERT( x ) if( ( x ) == 0 ) vAssertCalled( __FILE__, __LINE__ )

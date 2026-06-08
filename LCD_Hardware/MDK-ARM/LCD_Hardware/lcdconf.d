@@ -62,4 +62,5 @@ lcd_hardware/lcdconf.o: Middel\emwin\Config\LCDConf.c \
   Middel\emwin\Inc\QRCODE.h Middel\emwin\Inc\RADIO.h \
   Middel\emwin\Inc\ROTARY.h Middel\emwin\Inc\SLIDER.h \
   Middel\emwin\Inc\SPINBOX.h Middel\emwin\Inc\SWIPELIST.h \
-  Middel\emwin\Inc\SWITCH.h Middel\emwin\Inc\TREEVIEW.h
+  Middel\emwin\Inc\SWITCH.h Middel\emwin\Inc\TREEVIEW.h \
+  ..\Core\Inc\iwdg.h

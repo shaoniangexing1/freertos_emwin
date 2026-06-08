@@ -33,6 +33,7 @@
 #include "app.h"
 #include "Inf_ST7789_LCD.h"
 #include "Inf_FT6236.h"
+#include <cm_backtrace.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -153,7 +154,7 @@ int main(void)
 	DWT_Init();//
   // LCD_BK_HIGH;
   // LCD_Start();
-	
+	cm_backtrace_init("emwin", HARDWARE_VERSION, SOFTWARE_VERSION);
    printf("helloword================\r\n");
 
    app_start();

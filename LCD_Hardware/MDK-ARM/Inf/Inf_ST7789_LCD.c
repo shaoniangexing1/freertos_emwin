@@ -78,6 +78,37 @@ void ST7789_LCD_WR_DATA(uint16_t dat)
 	LCD_ST7789_CS_HIGH;
 }
 
+void ST7789_LCD_WR_DATA_BUFFER(const uint16_t *pData, uint32_t pixelCount)
+{
+	static uint8_t txBuf[240 * 2];
+	uint32_t chunkPixels;
+
+	LCD_ST7789_DCorRS_HIGH;
+	LCD_ST7789_CS_LOW;
+
+	while (pixelCount > 0)
+	{
+		chunkPixels = pixelCount;
+		if (chunkPixels > 240)
+		{
+			chunkPixels = 240;
+		}
+
+		for (uint32_t i = 0; i < chunkPixels; i++)
+		{
+			uint16_t color = pData[i];
+			txBuf[(i * 2U)] = (uint8_t)(color >> 8);
+			txBuf[(i * 2U) + 1U] = (uint8_t)(color & 0xFFU);
+		}
+
+		HAL_SPI_Transmit(&hspi2, txBuf, chunkPixels * 2U, 100);
+		pData += chunkPixels;
+		pixelCount -= chunkPixels;
+	}
+
+	LCD_ST7789_CS_HIGH;
+}
+
 void ST7789_LCD_Address_Set(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2)
 {
 	ST7789_LCD_WR_CMD(0x2a); // 列地址设置

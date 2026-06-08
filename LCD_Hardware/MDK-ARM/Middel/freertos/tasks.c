@@ -5440,3 +5440,22 @@ static void prvAddCurrentTaskToDelayedList( TickType_t xTicksToWait,
     #endif
 
 #endif /* if ( configINCLUDE_FREERTOS_TASK_C_ADDITIONS_H == 1 ) */
+/*< Support For CmBacktrace >*/
+uint32_t * vTaskStackAddr()
+{
+    return pxCurrentTCB->pxStack;
+}
+
+/* CmBacktrace 接口：获取当前任务的栈大小（单位：字） */
+uint32_t vTaskStackSize(void) {
+    TCB_t *pxCurrentTCB = (TCB_t *)xTaskGetCurrentTaskHandle();
+    if (pxCurrentTCB != NULL) {
+        /* 使用栈结束地址减去栈起始地址，计算出栈的大小（单位：字） */
+        return (uint32_t)(pxCurrentTCB->pxEndOfStack - pxCurrentTCB->pxStack);
+    }
+    return 0;
+}
+char * vTaskName()
+{
+    return pxCurrentTCB->pcTaskName;
+}
