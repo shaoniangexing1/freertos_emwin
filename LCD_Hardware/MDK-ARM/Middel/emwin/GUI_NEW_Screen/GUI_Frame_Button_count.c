@@ -23,6 +23,7 @@
 
 #include "ComGlobal.h"
 #include "DIALOG.h"
+#include "app.h"
 
 /*********************************************************************
  *
@@ -210,7 +211,7 @@ static void _cbDialog(WM_MESSAGE *pMsg)
         {
         case GESTURE_SHORT_PRESS: // 短按
                                   // printf("短按\n");
-            if (gesture_y >= 175 && gesture_y <= 205)
+            if (gesture_y >= 175 && gesture_y <= 230)
             {
                 if (gesture_x >= 15 && gesture_x <= 95)
                 {
@@ -232,7 +233,7 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_LONG_PRESS: // 长按
                                  // printf("长按\n");
-            if (gesture_y >= 175 && gesture_y <= 205)
+            if (gesture_y >= 175 && gesture_y <= 230)
             {
                 if (gesture_x >= 15 && gesture_x <= 95)
                 {
@@ -252,16 +253,8 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_SWIPE_LEFT: // 左滑
             //printf("左滑\n");
-            if (hPublicWin != 0)
-            {
-                WM_DeleteWindow(hPublicWin);
-                hPublicWin = 0; // 【必加！清空句柄，杜绝脏指针】
-            }
-            WM_Exec(); // 完成销毁绘图
-            hPublicWin = emwin_CreateWindow_Button();
-            WM_Exec();
-            LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
-						goto ret;
+            xTaskNotify(LCD_Task_Handler, LCD_NOTIFY_SWITCH_TO_WINDOW, eSetValueWithOverwrite);
+            goto ret;
 
 
         case GESTURE_SWIPE_RIGHT: // 右滑
@@ -270,7 +263,7 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_SWIPE_UP: // 上滑
                                // printf("上滑\n");
-            if (gesture_y >= 175 && gesture_y <= 205)
+            if (gesture_y >= 175 && gesture_y <= 230)
             {
                 if (gesture_x >= 120 && gesture_x <= 200)
                 {
@@ -283,7 +276,7 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_SWIPE_DOWN: // 下滑
                                  // printf("下滑\n");
-            if (gesture_y >= 175 && gesture_y <= 205)
+            if (gesture_y >= 175 && gesture_y <= 230)
             {
                 if (gesture_x >= 15 && gesture_x <= 95)
                 {
@@ -319,7 +312,15 @@ static void _cbDialog(WM_MESSAGE *pMsg)
         // PROGBAR_SetFont(hItem, GUI_FONT_13_1);
         // PROGBAR_SetMinMax(hItem, 0, 100);  // 范围0~100
         PROGBAR_SetValue(hItem, but_value2); // 初始0
-        LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
+
+        {
+            WM_HWIN refreshItems[4];
+            refreshItems[0] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_1);
+            refreshItems[1] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_2);
+            refreshItems[2] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_0);
+            refreshItems[3] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_1);
+            GUI_RefreshMultiWidgetRect(refreshItems, 4, 2);
+        }
 ret:        break;
     case WM_NOTIFY_PARENT:
         break;

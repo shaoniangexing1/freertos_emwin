@@ -283,9 +283,10 @@ void FT6236_Scan(void)
  				FT6236_RD_Reg(FT6236_TPX_TBL[i],buf,4);	//读取XY坐标值
 				TPR_Structure.x[i]=((uint16_t)(buf[0]&0X0F)<<8)+buf[1];
 				TPR_Structure.y[i]=((uint16_t)(buf[2]&0X0F)<<8)+buf[3];
- 				if((buf[0]&0XC0)!=0X80)
- 				{
-					TPR_Structure.x[i]=TPR_Structure.y[i]=0;//必须是contact事件，才认为有效	
+				uint8_t event = buf[0] & 0xC0;
+				if ((event != 0x00) && (event != 0x80)) {
+					TPR_Structure.x[i] = 0;
+					TPR_Structure.y[i] = 0;
 					return;
 				}
  			}

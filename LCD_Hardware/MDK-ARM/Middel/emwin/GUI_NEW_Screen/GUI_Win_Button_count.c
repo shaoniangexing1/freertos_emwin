@@ -24,6 +24,7 @@
 #include "DIALOG.h"
 #include "ComGlobal.h"
 #include "stm32h5xx_hal.h"
+#include "app.h"
 /*********************************************************************
 *
 *       Defines
@@ -261,17 +262,8 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 
         case GESTURE_SWIPE_LEFT: // 左滑
            // printf("左滑\n");
-            if (hPublicWin != 0)
-            {
-                WM_DeleteWindow(hPublicWin);
-                hPublicWin = 0; // 【必加！清空句柄，杜绝脏指针】
-            }
-           // WM_Exec(); // 完成销毁绘图
-            hPublicWin = emwin_CreateFramewin_Button();
-            //WM_Exec();
-            HAL_Delay(1);
-            LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
-goto ret;
+            xTaskNotify(LCD_Task_Handler, LCD_NOTIFY_SWITCH_TO_FRAME, eSetValueWithOverwrite);
+            goto ret;
             break;
 
         case GESTURE_SWIPE_RIGHT: // 右滑
@@ -338,11 +330,19 @@ goto ret;
         // PROGBAR_SetFont(hItem, GUI_FONT_13_1);
         // PROGBAR_SetMinMax(hItem, 0, 100);  // 范围0~100
         PROGBAR_SetValue(hItem, but_value2); // 初始0
-        LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
-				
+
+        {
+            WM_HWIN refreshItems[4];
+            refreshItems[0] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_2);
+            refreshItems[1] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_4);
+            refreshItems[2] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_0);
+            refreshItems[3] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_1);
+            GUI_RefreshMultiWidgetRect(refreshItems, 4, 2);
+        }
+
  ret:   break;
   case WM_NOTIFY_PARENT:
-   
+
     break;
   // USER START (Optionally insert additional message handling)
   // USER END

@@ -56,7 +56,7 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-I (App\app.h)(0x6A16FA14)
+I (App\app.h)(0x6A280B2E)
 I (Middel\freertos\include\queue.h)(0x61C2EEAA)
 I (Com\ComGlobal.h)(0x6A2037E7)
 I (Middel\emwin\Inc\WM.h)(0x69C7B031)
@@ -107,7 +107,7 @@ I (Middel\emwin\Inc\TREEVIEW.h)(0x69C7B031)
 I (Inf\Inf_Touch_gesture.h)(0x6A1AA187)
 I (Inf\Inf_FT6236.h)(0x6A0B1F15)
 I (Com\Debug.h)(0x6A0B1437)
-I (Inf\Inf_ST7789_LCD.h)(0x6A26C892)
+I (Inf\Inf_ST7789_LCD.h)(0x6A280A1E)
 I (Com\cm_backtrace\cm_backtrace.h)(0x6A1AC741)
 I (Com\cm_backtrace\cmb_def.h)(0x6A1AC9F8)
 I (Com\cm_backtrace\cmb_cfg.h)(0x6A1AD467)
@@ -1305,8 +1305,8 @@ I (..\Drivers\STM32H5xx_HAL_Driver\Inc\stm32h5xx_hal_tim_ex.h)(0x69076843)
 I (..\Drivers\STM32H5xx_HAL_Driver\Inc\stm32h5xx_hal_uart.h)(0x69076842)
 I (..\Drivers\STM32H5xx_HAL_Driver\Inc\stm32h5xx_hal_uart_ex.h)(0x69076843)
 I (..\Drivers\STM32H5xx_HAL_Driver\Inc\stm32h5xx_hal_exti.h)(0x69076842)
-F (.\App\app.c)(0x6A203AB5)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/app.o -MMD)
-I (App\app.h)(0x6A16FA14)
+F (.\App\app.c)(0x6A280DEC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/app.o -MMD)
+I (App\app.h)(0x6A280B2E)
 I (Inf\Inf_ST7785_LCD.h)(0x6A0B0F4A)
 I (BSP\I2C.h)(0x6A0B0B78)
 I (..\Core\Inc\gpio.h)(0x692715C4)
@@ -1406,6 +1406,7 @@ I (Inf\Inf_Touch_gesture.h)(0x6A1AA187)
 I (Inf\Inf_FT6236.h)(0x6A0B1F15)
 I (Com\Debug.h)(0x6A0B1437)
 I (..\Core\Inc\usart.h)(0x69CD1C30)
+I (Inf\Inf_ST7789_LCD.h)(0x6A280A1E)
 F (.\Inf\Inf_ST7785_LCD.c)(0x6A0B0F4A)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/inf_st7785_lcd.o -MMD)
 I (Inf\Inf_ST7785_LCD.h)(0x6A0B0F4A)
 I (BSP\I2C.h)(0x6A0B0B78)
@@ -1454,8 +1455,8 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-F (.\Inf\Inf_ST7789_LCD.c)(0x6A26C89D)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/inf_st7789_lcd.o -MMD)
-I (Inf\Inf_ST7789_LCD.h)(0x6A26C892)
+F (.\Inf\Inf_ST7789_LCD.c)(0x6A280FAF)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/inf_st7789_lcd.o -MMD)
+I (Inf\Inf_ST7789_LCD.h)(0x6A280A1E)
 I (BSP\I2C.h)(0x6A0B0B78)
 I (..\Core\Inc\gpio.h)(0x692715C4)
 I (..\Core\Inc\main.h)(0x6A0C5F26)
@@ -1592,7 +1593,7 @@ I (Middel\emwin\Inc\SWIPELIST.h)(0x69C7B031)
 I (Middel\emwin\Inc\SWITCH.h)(0x69C7B031)
 I (Middel\emwin\Inc\TREEVIEW.h)(0x69C7B031)
 I (..\Core\Inc\iwdg.h)(0x69C13BA1)
-F (.\Inf\Inf_FT6236.c)(0x6A0F0ECF)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/inf_ft6236.o -MMD)
+F (.\Inf\Inf_FT6236.c)(0x6A2801F8)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/inf_ft6236.o -MMD)
 I (Inf\Inf_FT6236.h)(0x6A0B1F15)
 I (Inf\Inf_ST7785_LCD.h)(0x6A0B0F4A)
 I (BSP\I2C.h)(0x6A0B0B78)
@@ -2352,7 +2353,7 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-F (.\Middel\emwin\Config\LCDConf.c)(0x6A26C8B3)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/lcdconf.o -MMD)
+F (.\Middel\emwin\Config\LCDConf.c)(0x6A280FF9)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/lcdconf.o -MMD)
 I (Middel\emwin\Inc\GUI.h)(0x69CD2863)
 I (Middel\emwin\Inc\GUI_ConfDefaults.h)(0x69C7B031)
 I (Middel\emwin\Inc\GUIConf.h)(0x6A0DC1C3)
@@ -2408,7 +2409,7 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-I (Inf\Inf_ST7789_LCD.h)(0x6A26C892)
+I (Inf\Inf_ST7789_LCD.h)(0x6A280A1E)
 I (Com\ComGlobal.h)(0x6A2037E7)
 I (Middel\emwin\Inc\WM.h)(0x69C7B031)
 I (Middel\emwin\Inc\WM_GUI.h)(0x69C7B031)
@@ -2701,7 +2702,7 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-F (.\Middel\emwin\GUI_NEW_Screen\GUI_Frame_Button_count.c)(0x6A26CAD2)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/gui_frame_button_count.o -MMD)
+F (.\Middel\emwin\GUI_NEW_Screen\GUI_Frame_Button_count.c)(0x6A280E7C)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/gui_frame_button_count.o -MMD)
 I (Com\ComGlobal.h)(0x6A2037E7)
 I (Middel\emwin\Inc\WM.h)(0x69C7B031)
 I (Middel\emwin\Inc\GUI_ConfDefaults.h)(0x69C7B031)
@@ -2792,7 +2793,17 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
-F (.\Middel\emwin\GUI_NEW_Screen\GUI_Win_Button_count.c)(0x6A26CC03)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/gui_win_button_count.o -MMD)
+I (App\app.h)(0x6A280B2E)
+I (Inf\Inf_ST7785_LCD.h)(0x6A0B0F4A)
+I (BSP\I2C.h)(0x6A0B0B78)
+I (..\Core\Inc\gpio.h)(0x692715C4)
+I (BSP\BSP_ST7785_SPI.h)(0x69E3054B)
+I (Middel\freertos\include\queue.h)(0x61C2EEAA)
+I (Inf\Inf_Touch_gesture.h)(0x6A1AA187)
+I (Inf\Inf_FT6236.h)(0x6A0B1F15)
+I (Com\Debug.h)(0x6A0B1437)
+I (..\Core\Inc\usart.h)(0x69CD1C30)
+F (.\Middel\emwin\GUI_NEW_Screen\GUI_Win_Button_count.c)(0x6A280B4B)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/gui_win_button_count.o -MMD)
 I (Middel\emwin\Inc\DIALOG.h)(0x69C7B031)
 I (Middel\emwin\Inc\WM.h)(0x69C7B031)
 I (Middel\emwin\Inc\GUI_ConfDefaults.h)(0x69C7B031)
@@ -2883,6 +2894,16 @@ I (Middel\freertos\portable\portmacro.h)(0x61C2EEAA)
 I (Middel\freertos\include\mpu_wrappers.h)(0x61C2EEAA)
 I (Middel\freertos\include\task.h)(0x61C2EEAA)
 I (Middel\freertos\include\list.h)(0x61C2EEAA)
+I (App\app.h)(0x6A280B2E)
+I (Inf\Inf_ST7785_LCD.h)(0x6A0B0F4A)
+I (BSP\I2C.h)(0x6A0B0B78)
+I (..\Core\Inc\gpio.h)(0x692715C4)
+I (BSP\BSP_ST7785_SPI.h)(0x69E3054B)
+I (Middel\freertos\include\queue.h)(0x61C2EEAA)
+I (Inf\Inf_Touch_gesture.h)(0x6A1AA187)
+I (Inf\Inf_FT6236.h)(0x6A0B1F15)
+I (Com\Debug.h)(0x6A0B1437)
+I (..\Core\Inc\usart.h)(0x69CD1C30)
 F (.\Com\Debug.c)(0x6A0F19F0)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -c-fno-rtti -fsigned-char -fshort-enums -fshort-wchar-D__MICROLIB -gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -I ../Core/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc -I ../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32H5xx/Include -I ../Drivers/CMSIS/Include -I ./Inf -I ./BSP -I ./Middel/freertos -I ./Middel/freertos/include -I ./Middel/freertos/portable -I ./App -I ./Middel/emwin/Config -I ./Middel/emwin/Inc -I ./Middel/emwin/Lib/ARM -I ./Middel/emwin/OS -I ./Middel/emwin/GUI_NEW_Block -I ./Com -I ./Com/cm_backtrace-I./RTE/_LCD_Hardware-IC:/Apps/Keil543/Packs/ARM/CMSIS/6.2.0/CMSIS/Core/Include-D__UVISION_VERSION="543" -DSTM32H562xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32H562xx-o lcd_hardware/debug.o -MMD)
 I (Com\Debug.h)(0x6A0B1437)
 I (..\Core\Inc\usart.h)(0x69CD1C30)

@@ -62,4 +62,7 @@ lcd_hardware/gui_frame_button_count.o: \
   Middel\freertos\include\deprecated_definitions.h \
   Middel\freertos\portable\portmacro.h \
   Middel\freertos\include\mpu_wrappers.h Middel\freertos\include\task.h \
-  Middel\freertos\include\list.h
+  Middel\freertos\include\list.h App\app.h Inf\Inf_ST7785_LCD.h \
+  BSP\I2C.h ..\Core\Inc\gpio.h BSP\BSP_ST7785_SPI.h \
+  Middel\freertos\include\queue.h Inf\Inf_Touch_gesture.h \
+  Inf\Inf_FT6236.h Com\Debug.h ..\Core\Inc\usart.h

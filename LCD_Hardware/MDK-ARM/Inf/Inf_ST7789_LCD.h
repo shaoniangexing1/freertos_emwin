@@ -128,4 +128,5 @@ void ST7789_LCD_ShowString(uint16_t x, uint16_t y, uint16_t width, uint16_t heig
 void ST7789_LCD_ShowChar(uint16_t x, uint16_t y, uint8_t num, uint8_t sizeS);
 void ST7789_LCD_Fast_DrawPoint(uint16_t x,uint16_t y,uint16_t color);
 void ST7789_LCD_DrawLine_Width(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint8_t width, uint16_t color);
+void ST7789_LCD_RefreshRect(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);//局部窗口刷新
 #endif /* __INF_LCD_ST7789_H__ */

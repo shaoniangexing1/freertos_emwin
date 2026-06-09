@@ -154,6 +154,39 @@ void LCD_X_Config(void)
 #endif
 }
 
+#if defined(LCD_SELECT) && (LCD_SELECT == COM_LCD_BSP_ST7789)
+void ST7789_LCD_RefreshRect(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
+{
+    uint16_t y;
+    uint16_t width;
+
+    if (x0 >= XSIZE_PHYS || y0 >= YSIZE_PHYS)
+    {
+        return;
+    }
+    if (x1 >= XSIZE_PHYS)
+    {
+        x1 = XSIZE_PHYS - 1;
+    }
+    if (y1 >= YSIZE_PHYS)
+    {
+        y1 = YSIZE_PHYS - 1;
+    }
+    if (x0 > x1 || y0 > y1)
+    {
+        return;
+    }
+
+    width = x1 - x0 + 1;
+    for (y = y0; y <= y1; y++)
+    {
+        U16 *pLine = &_aColorBuffer[y * XSIZE_PHYS + x0];
+        ST7789_LCD_Address_Set(y, x0, y, x1);
+        ST7789_LCD_WR_DATA_BUFFER(pLine, width);
+    }
+}
+#endif
+
 /*********************************************************************
  *
  *       LCD_X_DisplayDriver
