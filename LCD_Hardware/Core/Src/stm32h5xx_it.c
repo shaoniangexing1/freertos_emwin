@@ -337,18 +337,16 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
     /* Handle KEY1 press event here */
     key1_pressed = 1;
   }else if(GPIO_Pin == FT6236U_INT_Pin){
-		//delay_us(10);
-		 
-		if(HAL_GPIO_ReadPin(FT6236U_INT_GPIO_Port,FT6236U_INT_Pin)==GPIO_PIN_RESET){
-			BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-			TPR_Structure.TouchSta |= TP_COORD_UD;				//置位触摸标志位
-			// 向按键处理任务发送通知
-       vTaskNotifyGiveFromISR(TOUCH_Task_Handler, &xHigherPriorityTaskWoken);
+		/* FT6236 的 INT 是低有效、边沿触发。这里只做置标志 + 通知，
+		 * 具体坐标读取交给高优先级的 Touch_task，避免在 ISR 里读电平/读寄存器
+		 * 造成标志被竞争清除。 */
+		BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+		TPR_Structure.TouchSta |= TP_COORD_UD;				//置位触摸标志位
+		// 向触摸任务发送通知
+		vTaskNotifyGiveFromISR(TOUCH_Task_Handler, &xHigherPriorityTaskWoken);
 
-        // 如果有更高优先级的任务被唤醒，请求上下文切换
-        portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-			
-		}
+		// 如果有更高优先级的任务被唤醒，请求上下文切换
+		portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 	}
 }
 int fputc(int ch, FILE *file)

@@ -275,7 +275,13 @@ void FT6236_Scan(void)
 	FT6236_RD_Reg(0x02,&sta,1);//读取触摸点的状态  	   
  	if(sta & 0x0f)	//判断是否有触摸点按下，0x02寄存器的低4位表示有效触点个数
  	{
- 		TPR_Structure.TouchSta = ~(0xFF << (sta & 0x0F));	//~(0xFF << (sta & 0x0F))将点的个数转换为触摸点按下有效标志
+ 		/* 只更新低 5 位的触点有效位，保留高 3 位软件标志
+ 		 * （TP_PRES_DOWN=0x80、TP_COORD_UD=0x40）。
+ 		 * 原来用整体赋值会把中断刚置位的 TP_COORD_UD 清掉，导致
+ 		 * 触摸任务被唤醒后误判为"无新坐标"而丢弃整个按下/释放沿，
+ 		 * 表现就是第一次点击有效、后续点击没反应。 */
+ 		TPR_Structure.TouchSta = (uint8_t)((TPR_Structure.TouchSta & 0xE0) |
+ 		                                   (~(0xFF << (sta & 0x0F)) & 0x1F));
  		for(i=0;i<5;i++)	                                //分别判断触摸点1-5是否被按下
  		{
  			if(TPR_Structure.TouchSta & (1<<i))			    //读取触摸点坐标

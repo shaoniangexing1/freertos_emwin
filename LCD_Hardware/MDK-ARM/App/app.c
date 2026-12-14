@@ -953,17 +953,14 @@ void LCD_task(void *pvParameters)
     }
 }
 
-/* 读取一次触摸并驱动手势状态机；fromIsr=1 表示消费中断置位的坐标更新标志 */
-static void Touch_SampleAndDispatch(uint8_t fromIsr)
+/* 读取一次触摸并驱动手势状态机。
+ * 不再依赖 TP_COORD_UD 作为采样门槛：该标志被中断、主循环、扫描三处共享，
+ * 竞态下会被清掉，导致中断唤醒后直接 return 丢失按下/释放沿。
+ * 中断只负责唤醒任务，采样统一由本函数无条件完成。 */
+static void Touch_SampleAndDispatch(void)
 {
-    if (fromIsr != 0U)
-    {
-        if ((TPR_Structure.TouchSta & TP_COORD_UD) == 0U)
-        {
-            return;
-        }
-        TPR_Structure.TouchSta &= (uint8_t)~TP_COORD_UD;
-    }
+    /* 消费中断标志（可能已被清，清一次即可，无副作用） */
+    TPR_Structure.TouchSta &= (uint8_t)~TP_COORD_UD;
 
     FT6236_Scan();
     Gesture_Update((TPR_Structure.TouchSta & TP_PRES_DOWN) != 0U,
@@ -976,18 +973,19 @@ void Touch_task(void *pvParameters)
 
     while (1)
     {
-        /* 中断唤醒：第一次采样必须立刻做，避免按下事件延迟 */
+        /* 中断唤醒：无条件采样一次，拿到按下沿并据此进入轮询 */
         (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        Touch_SampleAndDispatch(1U);
+        Touch_SampleAndDispatch();
 
         /*
          * 按住期间持续采样。FT6236 的 INT 只在状态跳变时产生下降沿，
          * 仅靠中断无法得到连续的滑动轨迹，这里主动轮询直到抬手。
+         * 抬手那一帧由本循环内的扫描捕获，确保释放沿一定送达状态机。
          */
         while ((TPR_Structure.TouchSta & TP_PRES_DOWN) != 0U)
         {
             vTaskDelay(pdMS_TO_TICKS(TOUCH_SAMPLE_INTERVAL_MS));
-            Touch_SampleAndDispatch(0U);
+            Touch_SampleAndDispatch();
         }
     }
 }
