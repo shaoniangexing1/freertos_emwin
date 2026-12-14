@@ -74,6 +74,8 @@ virtualFolder:
       files:
         - path: Inf/Inf_ST7785_LCD.c
         - path: Inf/Inf_ST7789_LCD.c
+        - path: Inf/Inf_Touch_gesture.c
+        - path: Inf/Inf_FT6236.c
       folders: []
     - name: BSP
       files:
@@ -126,10 +128,15 @@ virtualFolder:
             - name: Module
               files:
                 - path: Middel/emwin/GUI_NEW_Block/EditModule.c
+                - path: Middel/emwin/GUI_NEW_Block/Show_Image.c
+                - path: Middel/emwin/GUI_NEW_Screen/GUI_Frame_Button_count.c
+                - path: Middel/emwin/GUI_NEW_Screen/GUI_Win_Button_count.c
               folders: []
     - name: Com
       files:
         - path: Com/Debug.c
+        - path: Com/cm_backtrace/cm_backtrace.c
+        - path: Com/cm_backtrace/fault_handler/keil/cmb_fault.S
       folders: []
     - name: ::CMSIS
       files: []
@@ -162,6 +169,8 @@ targets:
         - Middel/emwin/OS
         - Middel/emwin/GUI_NEW_Block
         - Com
+        - Com/cm_backtrace
+        - Middel/Display
         - .cmsis/include
         - RTE/_LCD_Hardware
       libList: []
@@ -282,8 +291,8 @@ targets:
         baseAddr: ""
         bin: ""
         cpuInfo:
-          cpuName: "null"
-          vendor: "null"
+          cpuName: STM32H562VI
+          vendor: ST
         otherCmds: ""
         proType: 1
         speed: 8000
