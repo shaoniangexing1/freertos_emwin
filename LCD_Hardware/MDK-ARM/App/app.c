@@ -905,7 +905,7 @@ void LCD_task(void *pvParameters)
             App_ProcessScreenSwitch(notifyValue, &guiUpdated);
         }
 
-        ret = xQueueReceive(GUIQueueHandle, &GUI_msg, pdMS_TO_TICKS(5));
+        ret = xQueueReceive(GUIQueueHandle, &GUI_msg, pdMS_TO_TICKS(2));
         if (ret == pdTRUE)
         {
             switch (GUI_msg.type)
@@ -940,7 +940,16 @@ void LCD_task(void *pvParameters)
         }
 
         HAL_IWDG_Refresh(&hiwdg);
-        vTaskDelay(pdMS_TO_TICKS(10));
+        /* 有事件时只让出 CPU，不再固定延时；空闲时才短延时降低功耗。
+         * 原来固定 10ms 延时会在切页后白白拖慢下一帧的响应。 */
+        if ((guiUpdated == 0) && (ret != pdTRUE))
+        {
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+        else
+        {
+            taskYIELD();
+        }
     }
 }
 
@@ -994,7 +1003,10 @@ static void OnGestureDetected(GestureType type, int x, int y)
     outMsg.y = (uint8_t)y;
     outMsg.data_v = 0;
 
+    /* 串口打印会阻塞 LCD 任务，默认关闭以提升切页响应；调试时可打开 */
+#if 0
     printf("Gesture: %d, %d, %d\n", (int)type, x, y);
+#endif
 
     if (GUIQueueHandle == NULL)
     {

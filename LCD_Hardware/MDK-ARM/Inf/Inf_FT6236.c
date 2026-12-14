@@ -281,14 +281,15 @@ void FT6236_Scan(void)
  			if(TPR_Structure.TouchSta & (1<<i))			    //读取触摸点坐标
  			{											    //被按下则读取对应触摸点坐标数据
  				FT6236_RD_Reg(FT6236_TPX_TBL[i],buf,4);	//读取XY坐标值
+				uint8_t event = buf[0] & 0xC0;
+				/* Lift Up(0x40) / 保留事件(0xC0)：不要覆盖最后一次有效坐标。
+				 * 抬起这一帧仍保持 TP_PRES_DOWN，下一次扫描触点数为 0 时再统一释放；
+				 * 这样手势状态机拿到的是真实终点坐标，而不是被清零的 (0,0)。 */
+				if ((event == 0x40) || (event == 0xC0)) {
+					continue;
+				}
 				TPR_Structure.x[i]=((uint16_t)(buf[0]&0X0F)<<8)+buf[1];
 				TPR_Structure.y[i]=((uint16_t)(buf[2]&0X0F)<<8)+buf[3];
-				uint8_t event = buf[0] & 0xC0;
-				if ((event != 0x00) && (event != 0x80)) {
-					TPR_Structure.x[i] = 0;
-					TPR_Structure.y[i] = 0;
-					return;
-				}
  			}
  		}
  		TPR_Structure.TouchSta |= TP_PRES_DOWN;     //触摸按下标记
