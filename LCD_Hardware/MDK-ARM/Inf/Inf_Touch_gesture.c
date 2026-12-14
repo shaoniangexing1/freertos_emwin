@@ -10,6 +10,7 @@
 #define LONG_PRESS_MIN_MS     800    // 长按最小持续时间(ms)，按住阶段实时触发
 #define SWIPE_MIN_DISTANCE    30     // 滑动最小距离(像素)，小于则认为是点击
 #define DIRECTION_THRESHOLD   2   // 方向判断阈值，X/Y绝对值比大于此值认为是横向滑动
+#define MIN_VALID_PRESS_MS    30    // 有效点击最短按住时长(ms)，滤除抬起帧抖动产生的虚假短按
 
 /*********************************************************************
  *
@@ -120,7 +121,10 @@ void Gesture_Update(bool pressed, int x, int y)
         // 旧代码额外要求 duration < 400ms，与长按 800ms 阈值之间形成
         // 400~800ms 空窗：这段时间内松手既不算短按也不算长按，点击丢失。
         if (abs_delta_x < SWIPE_MIN_DISTANCE && abs_delta_y < SWIPE_MIN_DISTANCE) {
-            if (g_gesture_state.callback != NULL) {
+            /* 有效点击至少要按住 MIN_VALID_PRESS_MS：
+             * 触摸芯片抬起瞬间可能连续报几帧抖动（按下-释放沿间隔仅 10~20ms），
+             * 若不过滤会被当成多次独立点击，导致计数自发增长。 */
+            if (duration >= MIN_VALID_PRESS_MS && g_gesture_state.callback != NULL) {
                 g_gesture_state.callback(GESTURE_SHORT_PRESS, g_gesture_state.start_x, g_gesture_state.start_y);
             }
             return;

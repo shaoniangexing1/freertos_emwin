@@ -269,46 +269,56 @@ const uint16_t FT6236_TPX_TBL[5]=
 TouchPointRefTypeDef TPR_Structure; 
 void FT6236_Scan(void)
 {
-	uint8_t i=0;
-	uint8_t sta = 0;
-	uint8_t buf[4] = {0};    
-	FT6236_RD_Reg(0x02,&sta,1);//读取触摸点的状态  	   
- 	if(sta & 0x0f)	//判断是否有触摸点按下，0x02寄存器的低4位表示有效触点个数
- 	{
- 		/* 只更新低 5 位的触点有效位，保留高 3 位软件标志
- 		 * （TP_PRES_DOWN=0x80、TP_COORD_UD=0x40）。
- 		 * 原来用整体赋值会把中断刚置位的 TP_COORD_UD 清掉，导致
- 		 * 触摸任务被唤醒后误判为"无新坐标"而丢弃整个按下/释放沿，
- 		 * 表现就是第一次点击有效、后续点击没反应。 */
- 		TPR_Structure.TouchSta = (uint8_t)((TPR_Structure.TouchSta & 0xE0) |
- 		                                   (~(0xFF << (sta & 0x0F)) & 0x1F));
- 		for(i=0;i<5;i++)	                                //分别判断触摸点1-5是否被按下
- 		{
- 			if(TPR_Structure.TouchSta & (1<<i))			    //读取触摸点坐标
- 			{											    //被按下则读取对应触摸点坐标数据
- 				FT6236_RD_Reg(FT6236_TPX_TBL[i],buf,4);	//读取XY坐标值
-				uint8_t event = buf[0] & 0xC0;
-				/* Lift Up(0x40) / 保留事件(0xC0)：不要覆盖最后一次有效坐标。
-				 * 抬起这一帧仍保持 TP_PRES_DOWN，下一次扫描触点数为 0 时再统一释放；
-				 * 这样手势状态机拿到的是真实终点坐标，而不是被清零的 (0,0)。 */
-				if ((event == 0x40) || (event == 0xC0)) {
-					continue;
-				}
-				TPR_Structure.x[i]=((uint16_t)(buf[0]&0X0F)<<8)+buf[1];
-				TPR_Structure.y[i]=((uint16_t)(buf[2]&0X0F)<<8)+buf[3];
- 			}
- 		}
- 		TPR_Structure.TouchSta |= TP_PRES_DOWN;     //触摸按下标记
- 	}
- 	else
- 	{
- 		if(TPR_Structure.TouchSta &TP_PRES_DOWN) 	//之前是被按下的
- 			TPR_Structure.TouchSta &= ~0x80;        //触摸松开标记	
- 		else
- 		{
- 			TPR_Structure.x[0] = 0;
- 			TPR_Structure.y[0] = 0;
- 			TPR_Structure.TouchSta &=0xe0;	//清楚触摸点有效标记
- 		}
- 	}
+    uint8_t i = 0;
+    uint8_t sta = 0;
+    uint8_t buf[4] = {0};
+    uint8_t valid_points = 0;
+
+    FT6236_RD_Reg(0x02, &sta, 1);          /* 0x02 低4位 = 当前有效触点个数 */
+    if (sta & 0x0F)
+    {
+        /* 只更新低5位触点有效位，保留高3位软件标志
+         * （TP_PRES_DOWN=0x80、TP_COORD_UD=0x40）。 */
+        TPR_Structure.TouchSta = (uint8_t)((TPR_Structure.TouchSta & 0xE0) |
+                                           (~(0xFF << (sta & 0x0F)) & 0x1F));
+        for (i = 0; i < 5; i++)
+        {
+            if (TPR_Structure.TouchSta & (1U << i))
+            {
+                uint8_t event;
+                FT6236_RD_Reg(FT6236_TPX_TBL[i], buf, 4);
+                event = buf[0] & 0xC0;
+
+                /* event 高2位：0x00=Down, 0x40=Lift Up, 0x80=Contact, 0xC0=保留。
+                 * 只有 Down/Contact 才是真实触点；抬起帧若仍置 PRES_DOWN，
+                 * 会被手势层当成一次新的按下沿，用残留坐标反复触发短按，
+                 * 表现为"点一次后计数自己一直涨"。抬起帧直接清掉该触点位，
+                 * 坐标保留最后一次有效值供手势终点判定。 */
+                if ((event == 0x40U) || (event == 0xC0U))
+                {
+                    TPR_Structure.TouchSta &= (uint8_t)~(1U << i);
+                    continue;
+                }
+                TPR_Structure.x[i] = ((uint16_t)(buf[0] & 0x0F) << 8) + buf[1];
+                TPR_Structure.y[i] = ((uint16_t)(buf[2] & 0x0F) << 8) + buf[3];
+                valid_points++;
+            }
+        }
+
+        /* PRES_DOWN 只由真实有效的 Down/Contact 触点决定 */
+        if (valid_points != 0U)
+        {
+            TPR_Structure.TouchSta |= TP_PRES_DOWN;
+        }
+        else
+        {
+            TPR_Structure.TouchSta &= (uint8_t)~TP_PRES_DOWN;
+        }
+    }
+    else
+    {
+        /* 无触点：统一释放，保留最后一次坐标供手势用，不再清零。 */
+        TPR_Structure.TouchSta &= (uint8_t)~TP_PRES_DOWN;
+        TPR_Structure.TouchSta &= 0xE0;   /* 清触点有效位，保留高3位软件标志 */
+    }
 }
