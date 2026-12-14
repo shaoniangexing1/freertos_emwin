@@ -42,6 +42,9 @@ void MX_SPI2_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 
+/* 运行时修改 SPI2 时钟分频（用于适配杜邦线等长线连接） */
+void SPI2_Init_Set_Prescaler(uint32_t prescaler);
+
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus
