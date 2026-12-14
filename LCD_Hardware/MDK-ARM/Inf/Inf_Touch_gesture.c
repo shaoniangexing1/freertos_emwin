@@ -7,8 +7,7 @@
  *  手势阈值配置（根据你的屏幕和需求调整）
  *
  *********************************************************************/
-#define SHORT_PRESS_MAX_MS    400    // 短按最大持续时间(ms)，超过则为长按
-#define LONG_PRESS_MIN_MS     800    // 长按最小持续时间(ms)
+#define LONG_PRESS_MIN_MS     800    // 长按最小持续时间(ms)，按住阶段实时触发
 #define SWIPE_MIN_DISTANCE    30     // 滑动最小距离(像素)，小于则认为是点击
 #define DIRECTION_THRESHOLD   2   // 方向判断阈值，X/Y绝对值比大于此值认为是横向滑动
 
@@ -107,16 +106,22 @@ void Gesture_Update(bool pressed, int x, int y)
             return;
         }
 
-        // 计算总移动距离
+        // 用按住阶段记录的最后有效坐标计算位移。
+        // 释放那一帧触摸芯片可能报告脏坐标(0,0)，若直接用函数入参 x/y，
+        // 位移会被算成斜向移动而落入"不触发任何手势"的分支，点击就丢了。
+        delta_x = g_gesture_state.current_x - g_gesture_state.start_x;
+        delta_y = g_gesture_state.current_y - g_gesture_state.start_y;
         int abs_delta_x = (delta_x >= 0) ? delta_x : -delta_x;
         int abs_delta_y = (delta_y >= 0) ? delta_y : -delta_y;
 
-        // 情况1：移动距离小于阈值，判断为点击
+        // 情况1：移动距离小于阈值，判断为点击。
+        // 长按已在"按住"阶段实时触发（触发后置 long_press_triggered）。
+        // 走到这里说明没有触发过长按，直接判为短按即可。
+        // 旧代码额外要求 duration < 400ms，与长按 800ms 阈值之间形成
+        // 400~800ms 空窗：这段时间内松手既不算短按也不算长按，点击丢失。
         if (abs_delta_x < SWIPE_MIN_DISTANCE && abs_delta_y < SWIPE_MIN_DISTANCE) {
-            if (duration < SHORT_PRESS_MAX_MS) {
-                if (g_gesture_state.callback != NULL) {
-                    g_gesture_state.callback(GESTURE_SHORT_PRESS, g_gesture_state.start_x, g_gesture_state.start_y);
-                }
+            if (g_gesture_state.callback != NULL) {
+                g_gesture_state.callback(GESTURE_SHORT_PRESS, g_gesture_state.start_x, g_gesture_state.start_y);
             }
             return;
         }

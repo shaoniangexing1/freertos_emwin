@@ -954,9 +954,8 @@ void LCD_task(void *pvParameters)
 }
 
 /* 读取一次触摸并驱动手势状态机。
- * 不再依赖 TP_COORD_UD 作为采样门槛：该标志被中断、主循环、扫描三处共享，
- * 竞态下会被清掉，导致中断唤醒后直接 return 丢失按下/释放沿。
- * 中断只负责唤醒任务，采样统一由本函数无条件完成。 */
+ * 采样由 Touch_task 周期性调用（INT 只用于提前唤醒），保证按下沿与释放沿
+ * 一定会被捕获，不依赖某一次中断唤醒时的采样时机。 */
 static void Touch_SampleAndDispatch(void)
 {
     /* 消费中断标志（可能已被清，清一次即可，无副作用） */
@@ -971,22 +970,25 @@ void Touch_task(void *pvParameters)
 {
     (void)pvParameters;
 
+    /*
+     * 固定周期采样 + INT 加速唤醒。
+     *
+     * 旧实现：ulTaskNotifyTake(pdTRUE, portMAX_DELAY) 无限阻塞，每次通知只采样一次。
+     * FT6236 的 INT 是边沿触发，按下瞬间若这一次采样恰好落在芯片尚未稳定的
+     * 空闲帧（触点数=0），状态机收到 (false,...) 不动作，而通知已被 pdTRUE 消费；
+     * 随后 while(PRES_DOWN) 因读到 0 直接退出，整个按下沿被吞掉 —— 表现就是
+     * 点某个按钮没反应，点另一个按钮后又"恢复"的交叉现象。
+     *
+     * 新实现：无论有没有通知，每 TOUCH_SAMPLE_INTERVAL_MS 都采样一次；
+     * INT 通知只把下一次采样提前，提升跟手性。这样沿的捕获不再依赖单次时机。
+     */
     while (1)
     {
-        /* 中断唤醒：无条件采样一次，拿到按下沿并据此进入轮询 */
-        (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         Touch_SampleAndDispatch();
 
-        /*
-         * 按住期间持续采样。FT6236 的 INT 只在状态跳变时产生下降沿，
-         * 仅靠中断无法得到连续的滑动轨迹，这里主动轮询直到抬手。
-         * 抬手那一帧由本循环内的扫描捕获，确保释放沿一定送达状态机。
-         */
-        while ((TPR_Structure.TouchSta & TP_PRES_DOWN) != 0U)
-        {
-            vTaskDelay(pdMS_TO_TICKS(TOUCH_SAMPLE_INTERVAL_MS));
-            Touch_SampleAndDispatch();
-        }
+        /* 有通知则立即进入下一轮采样（加速响应），否则等到采样周期到。
+         * pdTRUE 清空累计通知，避免多次通知造成空转。 */
+        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TOUCH_SAMPLE_INTERVAL_MS));
     }
 }
 
