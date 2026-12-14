@@ -83,6 +83,12 @@ virtualFolder:
     - name: Mid
       files: []
       folders:
+        - name: Display
+          files:
+            - path: Middel/Display/Display_Manager.c
+            - path: Middel/Display/Display_ST7789.c
+            - path: Middel/Display/Display_ST7785.c
+          folders: []
         - name: FreeRtos
           files:
             - path: Middel/freertos/FreeRTOSConfig.h

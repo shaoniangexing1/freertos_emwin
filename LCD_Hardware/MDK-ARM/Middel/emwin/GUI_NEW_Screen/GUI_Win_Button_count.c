@@ -262,13 +262,14 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 
         case GESTURE_SWIPE_LEFT: // 左滑
            // printf("左滑\n");
-            xTaskNotify(LCD_Task_Handler, LCD_NOTIFY_SWITCH_TO_FRAME, eSetValueWithOverwrite);
+            App_SwitchToNextScreen();
             goto ret;
             break;
 
         case GESTURE_SWIPE_RIGHT: // 右滑
                                   // printf("右滑\n");
-            break;
+            App_SwitchToPrevScreen();
+            goto ret;
 
         case GESTURE_SWIPE_UP: // 上滑
                                // printf("上滑\n");

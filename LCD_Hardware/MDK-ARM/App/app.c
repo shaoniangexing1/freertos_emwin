@@ -1,6 +1,11 @@
 #include "app.h"
-#include "Inf_ST7789_LCD.h"
+#include "Display_Port.h"
+#include "stdlib.h"
+#include "string.h"
 
+/*===============================================================
+ *  任务声明
+ *===============================================================*/
 void LCD_task(void *pvParameters);
 TaskHandle_t LCD_Task_Handler;
 #define LCD_TASK_STACK_SIZE 8194
@@ -10,22 +15,80 @@ void Touch_task(void *pvParameters);
 TaskHandle_t TOUCH_Task_Handler;
 #define LTOUCH_TASK_STACK_SIZE 2048
 #define TOUCH_TASK_PRIORITY 3
+#define TOUCH_SAMPLE_INTERVAL_MS 10U
 
+/*===============================================================
+ *  全局变量
+ *===============================================================*/
 extern SPI_HandleTypeDef hspi2;
-WM_HWIN hPublicWin; // emwin的公共窗口
+WM_HWIN hPublicWin;
 WM_HWIN hBtnWin;
 QueueHandle_t GUIQueueHandle; // GUI消息队列
-static EventMsg msg;
 
+/*===============================================================
+ *  页面链表 — 运行时节点池（循环双向链表）
+ *===============================================================*/
+#define APP_MAX_RUNTIME_NODES  8
+
+static AppScreenNode *gpScreenListHead  = NULL;
+static AppScreenNode *gpCurrentScreen   = NULL;
+/*
+ * 按 screenId 升序保存节点指针，用于二分查找。
+ * 链表负责页面顺序，索引负责按 ID 快速定位。
+ */
+static AppScreenNode *gScreenIndexById[APP_MAX_RUNTIME_NODES];
+static uint32_t gScreenIndexCount = 0U;
+
+/* 静态节点池：编译时确定数量，避免动态分配 */
+static AppScreenNode gRuntimeNodes[APP_MAX_RUNTIME_NODES];
+static uint8_t gNodeUsedBitmap = 0;
+
+/* 预注册的静态节点（由 App_RegisterDefaultScreens 使用） */
+static AppScreenNode gFrameScreenNode;
+static AppScreenNode gWindowScreenNode;
+static AppScreenNode gEditScreenNode;
+
+/*===============================================================
+ *  工厂默认数据（决定默认顺序与默认隐藏状态）
+ *===============================================================*/
+const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT] = {
+    { APP_SCREEN_ID_FRAME,  0U },
+    { APP_SCREEN_ID_WINDOW, 0U },
+    { APP_SCREEN_ID_EDIT,   1U },
+};
+
+/*===============================================================
+ *  内部函数声明
+ *===============================================================*/
 static void OnGestureDetected(GestureType type, int x, int y);
 
+extern WM_HWIN emwin_CreateFramewin_Button(void);
+extern WM_HWIN emwin_CreateWindow_Button(void);
+extern WM_HWIN EditModule_Create(void);
+extern void set_fatherwin(void);
+
+static AppScreenNode *App_AllocNode(void);
+static void App_FreeNode(AppScreenNode *pNode);
+static void App_DestroyAllNodes(void);
+static void App_RebuildIdIndex(void);
+static void App_BuildCircularList(const uint32_t *pIds, uint32_t count);
+static void App_ApplyFactoryScreenFlags(void);
+static BaseType_t App_FindVisibleNeighbor(const AppScreenNode *pStart, int direction, AppScreenNode **ppNode);
+static void App_BuildFromFlash(void);
+static void App_WriteFlash(const AppScreenFlashData *pData, uint32_t dataSize);
+static BaseType_t App_ReadFlash(AppScreenFlashData *pData, uint32_t bufSize);
+static BaseType_t App_IsFlashDataValid(void);
+static AppScreenNode *App_FindNodeById(uint32_t screenId);
+static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated);
+static void App_RegisterDefaultScreens(void);
+
+/*===============================================================
+ *  GUI 刷新辅助
+ *===============================================================*/
 void GUI_RefreshWidgetRect(WM_HWIN hItem, int padding)
 {
     GUI_RECT rect;
-    int x0;
-    int y0;
-    int x1;
-    int y1;
+    int x0, y0, x1, y1;
 
     if ((hItem == 0) || !WM_IsWindow(hItem))
     {
@@ -38,31 +101,17 @@ void GUI_RefreshWidgetRect(WM_HWIN hItem, int padding)
     x1 = rect.x1 + padding;
     y1 = rect.y1 + padding;
 
-    if (x0 < 0)
-    {
-        x0 = 0;
-    }
-    if (y0 < 0)
-    {
-        y0 = 0;
-    }
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
 
-    ST7789_LCD_RefreshRect((uint16_t)x0,
-                           (uint16_t)y0,
-                           (uint16_t)x1,
-                           (uint16_t)y1);
+    DISPLAY_FlushRect((uint16_t)x0, (uint16_t)y0,
+                      (uint16_t)x1, (uint16_t)y1);
 }
 
 void GUI_RefreshMultiWidgetRect(const WM_HWIN *pItems, int count, int padding)
 {
-    GUI_RECT rect;
-    GUI_RECT total;
-    int i;
-    int valid = 0;
-    int x0;
-    int y0;
-    int x1;
-    int y1;
+    GUI_RECT rect, total;
+    int i, valid = 0, x0, y0, x1, y1;
 
     if ((pItems == NULL) || (count <= 0))
     {
@@ -75,31 +124,18 @@ void GUI_RefreshMultiWidgetRect(const WM_HWIN *pItems, int count, int padding)
         {
             continue;
         }
-
         WM_GetWindowRectEx(pItems[i], &rect);
-        if (valid == 0)
+        if (!valid)
         {
             total = rect;
             valid = 1;
         }
         else
         {
-            if (rect.x0 < total.x0)
-            {
-                total.x0 = rect.x0;
-            }
-            if (rect.y0 < total.y0)
-            {
-                total.y0 = rect.y0;
-            }
-            if (rect.x1 > total.x1)
-            {
-                total.x1 = rect.x1;
-            }
-            if (rect.y1 > total.y1)
-            {
-                total.y1 = rect.y1;
-            }
+            if (rect.x0 < total.x0) total.x0 = rect.x0;
+            if (rect.y0 < total.y0) total.y0 = rect.y0;
+            if (rect.x1 > total.x1) total.x1 = rect.x1;
+            if (rect.y1 > total.y1) total.y1 = rect.y1;
         }
     }
 
@@ -110,38 +146,722 @@ void GUI_RefreshMultiWidgetRect(const WM_HWIN *pItems, int count, int padding)
         x1 = total.x1 + padding;
         y1 = total.y1 + padding;
 
-        if (x0 < 0)
-        {
-            x0 = 0;
-        }
-        if (y0 < 0)
-        {
-            y0 = 0;
-        }
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
 
-        ST7789_LCD_RefreshRect((uint16_t)x0,
-                               (uint16_t)y0,
-                               (uint16_t)x1,
-                               (uint16_t)y1);
+        DISPLAY_FlushRect((uint16_t)x0, (uint16_t)y0,
+                          (uint16_t)x1, (uint16_t)y1);
     }
 }
 
+/*===============================================================
+ *  节点池管理
+ *===============================================================*/
+static AppScreenNode *App_AllocNode(void)
+{
+    uint8_t i;
+    for (i = 0; i < APP_MAX_RUNTIME_NODES; i++)
+    {
+        if ((gNodeUsedBitmap & (1U << i)) == 0)
+        {
+            gNodeUsedBitmap |= (1U << i);
+            return &gRuntimeNodes[i];
+        }
+    }
+    return NULL;
+}
+
+static void App_FreeNode(AppScreenNode *pNode)
+{
+    uint8_t i;
+    for (i = 0; i < APP_MAX_RUNTIME_NODES; i++)
+    {
+        if (&gRuntimeNodes[i] == pNode)
+        {
+            gNodeUsedBitmap &= ~(1U << i);
+            return;
+        }
+    }
+}
+
+static void App_DestroyAllNodes(void)
+{
+    gNodeUsedBitmap = 0;
+    gpScreenListHead = NULL;
+    gpCurrentScreen = NULL;
+    gScreenIndexCount = 0U;
+}
+
+static void App_RebuildIdIndex(void)
+{
+    AppScreenNode *pNode;
+    uint32_t count = 0U;
+    uint32_t i;
+    uint32_t j;
+
+    gScreenIndexCount = 0U;
+
+    if (gpScreenListHead == NULL)
+    {
+        return;
+    }
+
+    pNode = gpScreenListHead;
+    do
+    {
+        if (count >= APP_MAX_RUNTIME_NODES)
+        {
+            break;
+        }
+        gScreenIndexById[count] = pNode;
+        count++;
+        pNode = pNode->next;
+    } while (pNode != gpScreenListHead);
+
+    for (i = 1U; i < count; i++)
+    {
+        AppScreenNode *pKey = gScreenIndexById[i];
+        j = i;
+        while ((j > 0U) && (gScreenIndexById[j - 1U]->screenId > pKey->screenId))
+        {
+            gScreenIndexById[j] = gScreenIndexById[j - 1U];
+            j--;
+        }
+        gScreenIndexById[j] = pKey;
+    }
+
+    gScreenIndexCount = count;
+}
+
+static void App_ApplyFactoryScreenFlags(void)
+{
+    uint32_t i;
+
+    for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+    {
+        AppScreenNode *pNode = App_FindNodeById(gFactoryScreens[i].screenId);
+        if (pNode != NULL)
+        {
+            pNode->isHidden = gFactoryScreens[i].isHidden;
+        }
+    }
+}
+
+/*===============================================================
+ *  循环链表构建
+ *
+ *  pIds: screenId 数组
+ *  count: 数组长度（不超过 APP_MAX_RUNTIME_NODES）
+ *
+ *  构建顺序: gFrameScreenNode -> 新节点或 gWindowScreenNode
+ *===============================================================*/
+static void App_BuildCircularList(const uint32_t *pIds, uint32_t count)
+{
+    AppScreenNode *pFirst = NULL;
+    AppScreenNode *pPrev = NULL;
+    uint32_t i;
+
+    App_DestroyAllNodes();
+
+    for (i = 0; i < count; i++)
+    {
+        AppScreenNode *pNode = NULL;
+
+        if (pIds[i] == APP_SCREEN_ID_FRAME)
+        {
+            pNode = &gFrameScreenNode;
+        }
+        else if (pIds[i] == APP_SCREEN_ID_WINDOW)
+        {
+            pNode = &gWindowScreenNode;
+        }
+        else if (pIds[i] == APP_SCREEN_ID_EDIT)
+        {
+            pNode = &gEditScreenNode;
+        }
+        else
+        {
+            continue;
+        }
+
+        /*
+         * 这里只重建链表关系，不改动节点的业务属性。
+         * 例如 isHidden 由注册阶段决定，构链阶段应保持原值。
+         */
+        pNode->prev = NULL;
+        pNode->next = NULL;
+
+        if (pFirst == NULL)
+        {
+            pFirst = pNode;
+        }
+        if (pPrev != NULL)
+        {
+            pPrev->next = pNode;
+            pNode->prev = pPrev;
+        }
+        pPrev = pNode;
+    }
+
+    if ((pPrev != NULL) && (pFirst != NULL))
+    {
+        pPrev->next = pFirst;
+        pFirst->prev = pPrev;
+    }
+
+    gpScreenListHead = pFirst;
+    gpCurrentScreen = pFirst;
+    App_RebuildIdIndex();
+}
+
+/*===============================================================
+ *  Flash 操作
+ *
+ *  地址范围: APP_FLASH_ADDR ~ APP_FLASH_ADDR + APP_FLASH_TOTAL_SIZE - 1
+ *  扇区大小: 8192 bytes (STM32H5, sectors 0-11)
+ *  编程粒度: 128-bit (16 bytes) quad-word
+ *
+ *  约束:
+ *    - 目标地址必须 16 字节对齐（0x08040000 % 16 == 0，满足）
+ *    - 源缓冲区必须 32 位对齐（临时栈缓冲区天然满足）
+ *    - 扇区必须先擦除才能写入
+ *    - 写入过程中 HAL 会短暂关中断，无需外部保护
+ *===============================================================*/
+
+/* HAL Flash 句柄（通常在 main.c / systemclock.c 中定义） */
+extern FLASH_ProcessTypeDef FlashHandle;
+
+/* 写 Flash 期间防止重入 */
+static volatile uint8_t gFlashBusy = 0U;
+
+/* 临时缓冲区：16 字节对齐，满足 quad-word 编程要求 */
+static uint32_t gFlashTmpBuf[4] __attribute__((aligned(16)));
+
+static void App_WriteFlash(const AppScreenFlashData *pData, uint32_t dataSize)
+{
+    FLASH_EraseInitTypeDef eraseInit;
+    uint32_t sectorError = 0U;
+    uint32_t flashAddr = APP_FLASH_ADDR;
+    uint32_t index;
+
+    if ((pData == NULL) || (dataSize == 0U))
+    {
+        return;
+    }
+
+    if (gFlashBusy != 0U)
+    {
+        return;
+    }
+    gFlashBusy = 1U;
+
+    if (HAL_FLASH_Unlock() != HAL_OK)
+    {
+        gFlashBusy = 0U;
+        return;
+    }
+
+    eraseInit.TypeErase = FLASH_TYPEERASE_SECTORS;
+    eraseInit.Banks     = FLASH_BANK_1;
+    eraseInit.Sector    = FLASH_SECTOR_6;
+    eraseInit.NbSectors = 1U;
+
+    if (HAL_FLASHEx_Erase(&eraseInit, &sectorError) != HAL_OK)
+    {
+        HAL_FLASH_Lock();
+        gFlashBusy = 0U;
+        return;
+    }
+
+    /*
+     * 每次写 16 字节（1 个 quad-word），循环递增 flashAddr。
+     * gFlashTmpBuf 是静态对齐缓冲区，HAL 会从它的地址读 4 个 uint32_t。
+     */
+    for (index = 0U; index < dataSize; index += 16U)
+    {
+        uint32_t chunk = dataSize - index;
+
+        if (chunk > 16U)
+        {
+            chunk = 16U;
+        }
+
+        /* 填充 quad-word：尾部用 0xFF（Flash 擦除后默认值） */
+        gFlashTmpBuf[0] = 0xFFFFFFFFU;
+        gFlashTmpBuf[1] = 0xFFFFFFFFU;
+        gFlashTmpBuf[2] = 0xFFFFFFFFU;
+        gFlashTmpBuf[3] = 0xFFFFFFFFU;
+        memcpy(gFlashTmpBuf, ((const uint8_t *)pData) + index, chunk);
+
+        /*
+         * HAL_FLASH_Program 的第三个参数是"源数据地址"（32 位对齐），
+         * HAL 内部会把 gFlashTmpBuf[0..3] 这 16 字节写入 flashAddr。
+         */
+        if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD,
+                              flashAddr + index,
+                              (uint32_t)gFlashTmpBuf) != HAL_OK)
+        {
+            break;
+        }
+    }
+
+    HAL_FLASH_Lock();
+    gFlashBusy = 0U;
+}
+
+static BaseType_t App_ReadFlash(AppScreenFlashData *pData, uint32_t bufSize)
+{
+    const uint8_t *pFlash = (const uint8_t *)APP_FLASH_ADDR;
+    uint32_t i;
+
+    if ((pData == NULL) || (bufSize < sizeof(AppScreenFlashData)))
+    {
+        return pdFAIL;
+    }
+
+    for (i = 0; i < bufSize; i++)
+    {
+        ((uint8_t *)pData)[i] = pFlash[i];
+    }
+
+    return pdPASS;
+}
+
+static BaseType_t App_IsFlashDataValid(void)
+{
+    AppScreenFlashData data;
+    volatile const uint8_t *pFlash = (const uint8_t *)APP_FLASH_ADDR;
+
+    data.magic   = ((uint32_t)pFlash[3] << 24) | ((uint32_t)pFlash[2] << 16) |
+                   ((uint32_t)pFlash[1] << 8)  | ((uint32_t)pFlash[0]);
+    data.version = ((uint16_t)pFlash[5] << 8) | ((uint16_t)pFlash[4]);
+    data.screenCount = ((uint16_t)pFlash[7] << 8) | ((uint16_t)pFlash[6]);
+
+    if (data.magic != APP_FLASH_MAGIC)
+    {
+        return pdFAIL;
+    }
+    if (data.version != APP_FLASH_VERSION)
+    {
+        return pdFAIL;
+    }
+    if ((data.screenCount == 0U) || (data.screenCount > APP_MAX_RUNTIME_NODES))
+    {
+        return pdFAIL;
+    }
+
+    return pdPASS;
+}
+
+/*===============================================================
+ *  工厂数据写入
+ *
+ *  当 Flash 为空或数据损坏时，将工厂默认数据写入 Flash。
+ *  注意：写入 Flash 只能在主任务启动前调用，或在中断外调用。
+ *===============================================================*/
+static void App_WriteFactoryToFlash(void)
+{
+    uint32_t dataSize;
+    AppScreenFlashData *pData;
+
+    dataSize = sizeof(AppScreenFlashData) + 4 * (APP_SCREEN_COUNT_DEFAULT - 1);
+
+    /* 使用栈上临时缓冲区 */
+    pData = (AppScreenFlashData *)malloc(dataSize);
+    if (pData == NULL)
+    {
+        return;
+    }
+
+    pData->magic      = APP_FLASH_MAGIC;
+    pData->version    = APP_FLASH_VERSION;
+    pData->screenCount = APP_SCREEN_COUNT_DEFAULT;
+
+    for (uint32_t i = 0; i < APP_SCREEN_COUNT_DEFAULT; i++)
+    {
+        pData->screenIds[i] = gFactoryScreens[i].screenId;
+    }
+
+    App_WriteFlash(pData, dataSize);
+    free(pData);
+}
+
+/*===============================================================
+ *  从 Flash 重建链表
+ *
+ *  启动时调用：尝试从 Flash 加载；若 Flash 无数据或校验失败，
+ *  写入工厂默认值后再加载。
+ *===============================================================*/
+static void App_BuildFromFlash(void)
+{
+    uint32_t dataSize;
+    AppScreenFlashData *pData;
+    uint32_t screenIds[APP_MAX_RUNTIME_NODES];
+    uint32_t count;
+
+    dataSize = sizeof(AppScreenFlashData) + 4U * (APP_SCREEN_COUNT_DEFAULT - 1U);
+
+    if (App_IsFlashDataValid() != pdPASS)
+    {
+        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
+
+        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+        {
+            factoryIds[i] = gFactoryScreens[i].screenId;
+        }
+
+        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
+        App_ApplyFactoryScreenFlags();
+        return;
+    }
+
+    pData = (AppScreenFlashData *)malloc(dataSize);
+    if (pData == NULL)
+    {
+        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
+
+        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+        {
+            factoryIds[i] = gFactoryScreens[i].screenId;
+        }
+
+        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
+        App_ApplyFactoryScreenFlags();
+        return;
+    }
+
+    if (App_ReadFlash(pData, dataSize) != pdPASS)
+    {
+        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
+
+        free(pData);
+        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+        {
+            factoryIds[i] = gFactoryScreens[i].screenId;
+        }
+
+        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
+        App_ApplyFactoryScreenFlags();
+        return;
+    }
+
+    count = pData->screenCount;
+    if ((count == 0U) || (count > APP_MAX_RUNTIME_NODES))
+    {
+        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
+
+        free(pData);
+        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+        {
+            factoryIds[i] = gFactoryScreens[i].screenId;
+        }
+
+        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
+        App_ApplyFactoryScreenFlags();
+        return;
+    }
+
+    for (uint32_t i = 0U; i < count; i++)
+    {
+        screenIds[i] = pData->screenIds[i];
+    }
+
+    free(pData);
+    App_BuildCircularList(screenIds, count);
+    App_ApplyFactoryScreenFlags();
+}
+
+/*===============================================================
+ *  公共 API：保存当前链表到 Flash
+ *
+ *  调用时机：建议在页面切换完成后、且数据已稳定时调用。
+ *  由于保存需要擦除扇区，调用频率不宜过高。
+ *===============================================================*/
+void App_SaveCurrentToFlash(void)
+{
+    uint32_t count = 0;
+    uint32_t dataSize;
+    AppScreenFlashData *pData;
+    AppScreenNode *pNode;
+
+    if (gpScreenListHead == NULL)
+    {
+        return;
+    }
+
+    /* 统计节点数量 */
+    pNode = gpScreenListHead;
+    do
+    {
+        count++;
+        pNode = pNode->next;
+    } while (pNode != gpScreenListHead);
+
+    if (count == 0 || count > APP_MAX_RUNTIME_NODES)
+    {
+        return;
+    }
+
+    dataSize = sizeof(AppScreenFlashData) + 4 * (count - 1);
+    pData = (AppScreenFlashData *)malloc(dataSize);
+    if (pData == NULL)
+    {
+        return;
+    }
+
+    pData->magic      = APP_FLASH_MAGIC;
+    pData->version    = APP_FLASH_VERSION;
+    pData->screenCount = (uint16_t)count;
+
+    pNode = gpScreenListHead;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        pData->screenIds[i] = pNode->screenId;
+        pNode = pNode->next;
+    }
+
+    App_WriteFlash(pData, dataSize);
+    free(pData);
+}
+
+uint32_t App_GetRegisteredCount(void)
+{
+    uint32_t count = 0;
+    AppScreenNode *pNode;
+
+    if (gpScreenListHead == NULL)
+    {
+        return 0;
+    }
+
+    pNode = gpScreenListHead;
+    do
+    {
+        count++;
+        pNode = pNode->next;
+    } while (pNode != gpScreenListHead);
+
+    return count;
+}
+
+/*===============================================================
+ *  页面注册（供启动时注册 Frame/Window 节点使用）
+ *===============================================================*/
+BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppScreenCreateFunc create)
+{
+    if (pNode == NULL || create == NULL)
+    {
+        return pdFAIL;
+    }
+
+    /*
+     * isHidden 默认清零。
+     * 某些页面（如调试/编辑页）可以在注册后单独改成 1，
+     * 这样它仍然存在于链表和 ID 索引里，但前后翻页会自动跳过。
+     */
+    pNode->screenId = screenId;
+    pNode->create   = create;
+    pNode->isHidden = 0U;
+    pNode->prev     = NULL;
+    pNode->next     = NULL;
+
+    return pdPASS;
+}
+
+static AppScreenNode *App_FindNodeById(uint32_t screenId)
+{
+    int32_t left = 0;
+    int32_t right = (int32_t)gScreenIndexCount - 1;
+
+    /*
+     * 二分查找只依赖 gScreenIndexById[]，
+     * 不依赖链表物理位置，因此查找复杂度为 O(logN)。
+     */
+    while (left <= right)
+    {
+        int32_t mid = left + ((right - left) / 2);
+        uint32_t midId = gScreenIndexById[mid]->screenId;
+
+        if (midId == screenId)
+        {
+            return gScreenIndexById[mid];
+        }
+        if (midId < screenId)
+        {
+            left = mid + 1;
+        }
+        else
+        {
+            right = mid - 1;
+        }
+    }
+
+    return NULL;
+}
+
+static BaseType_t App_FindVisibleNeighbor(const AppScreenNode *pStart, int direction, AppScreenNode **ppNode)
+{
+    AppScreenNode *pNode;
+
+    if ((pStart == NULL) || (ppNode == NULL))
+    {
+        return pdFAIL;
+    }
+
+    pNode = (direction >= 0) ? pStart->next : pStart->prev;
+    while ((pNode != NULL) && (pNode != pStart))
+    {
+        if (pNode->isHidden == 0U)
+        {
+            *ppNode = pNode;
+            return pdPASS;
+        }
+        pNode = (direction >= 0) ? pNode->next : pNode->prev;
+    }
+
+    /*
+     * 如果整条链上只有当前页面可见，则保持在当前页面。
+     * 当前页面即便被隐藏，也不会在这里强行切换到空节点。
+     */
+    if (pStart->isHidden == 0U)
+    {
+        *ppNode = (AppScreenNode *)pStart;
+        return pdPASS;
+    }
+
+    return pdFAIL;
+}
+
+BaseType_t App_SwitchToScreenById(uint32_t screenId)
+{
+    AppScreenNode *pNode = App_FindNodeById(screenId);
+
+    if (pNode == NULL)
+    {
+        return pdFAIL;
+    }
+
+    gpCurrentScreen = pNode;
+    return xTaskNotify(LCD_Task_Handler, screenId, eSetValueWithOverwrite);
+}
+
+BaseType_t App_SwitchToNextScreen(void)
+{
+    AppScreenNode *pNode;
+
+    if ((gpCurrentScreen == NULL) || (gpCurrentScreen->next == NULL))
+    {
+        return pdFAIL;
+    }
+
+    if (App_FindVisibleNeighbor(gpCurrentScreen, 1, &pNode) != pdPASS)
+    {
+        return pdFAIL;
+    }
+
+    return App_SwitchToScreenById(pNode->screenId);
+}
+
+BaseType_t App_SwitchToPrevScreen(void)
+{
+    AppScreenNode *pNode;
+
+    if ((gpCurrentScreen == NULL) || (gpCurrentScreen->prev == NULL))
+    {
+        return pdFAIL;
+    }
+
+    if (App_FindVisibleNeighbor(gpCurrentScreen, -1, &pNode) != pdPASS)
+    {
+        return pdFAIL;
+    }
+
+    return App_SwitchToScreenById(pNode->screenId);
+}
+
+/*===============================================================
+ *  默认页面注册
+ *
+ *  将 Frame 和 Window 两个静态节点注册到链表。
+ *  注意：这里不构建循环，仅注册节点；
+ *  循环由 App_BuildFromFlash() 根据 Flash 数据构建。
+ *===============================================================*/
+static void App_RegisterDefaultScreens(void)
+{
+    App_RegisterScreen(&gFrameScreenNode, APP_SCREEN_ID_FRAME, emwin_CreateFramewin_Button);
+    App_RegisterScreen(&gWindowScreenNode, APP_SCREEN_ID_WINDOW, emwin_CreateWindow_Button);
+    App_RegisterScreen(&gEditScreenNode, APP_SCREEN_ID_EDIT, EditModule_Create);
+
+    /* 编辑框页面保留在链表里，允许按 ID 打开，但常规前后翻页时跳过。 */
+    gEditScreenNode.isHidden = 1U;
+}
+
+/*===============================================================
+ *  页面切换统一处理
+ *===============================================================*/
+static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated)
+{
+    AppScreenNode *pTargetScreen;
+    uint32_t targetScreenId = notifyValue;
+
+    /* 兼容旧的通知值 */
+    if (notifyValue == LCD_NOTIFY_SWITCH_TO_FRAME)
+    {
+        targetScreenId = APP_SCREEN_ID_FRAME;
+    }
+    else if (notifyValue == LCD_NOTIFY_SWITCH_TO_WINDOW)
+    {
+        targetScreenId = APP_SCREEN_ID_WINDOW;
+    }
+
+    pTargetScreen = App_FindNodeById(targetScreenId);
+    if (pTargetScreen == NULL)
+    {
+        return;
+    }
+
+    gpCurrentScreen = pTargetScreen;
+
+    if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
+    {
+        WM_DeleteWindow(hPublicWin);
+        hPublicWin = 0;
+        while (GUI_Exec())
+        {
+            *pGuiUpdated = 1;
+        }
+    }
+
+    hPublicWin = gpCurrentScreen->create();
+    if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
+    {
+        WM_InvalidateWindow(hPublicWin);
+        while (GUI_Exec())
+        {
+            *pGuiUpdated = 1;
+        }
+    }
+}
+
+/*===============================================================
+ *  任务入口
+ *===============================================================*/
 void app_start(void)
 {
+    GUIQueueHandle = xQueueCreate(16, sizeof(EventMsg));
+    configASSERT(GUIQueueHandle != NULL);
 
-    // printf("Starting application...\n");
-    // GUI电容按键队列
-    GUIQueueHandle = xQueueCreate(10, sizeof(EventMsg));
-    configASSERT(GUIQueueHandle != NULL); // 如果为 NULL 会触发断言
-    // LCD刷新任务
-    xTaskCreate(LCD_task, "LCD_Task", LCD_TASK_STACK_SIZE, NULL, LCD_TASK_PRIORITY, &LCD_Task_Handler);            // LCD刷新任务
-    xTaskCreate(Touch_task, "Touch_Task", LTOUCH_TASK_STACK_SIZE, NULL, TOUCH_TASK_PRIORITY, &TOUCH_Task_Handler); // 电容按键任务
+    xTaskCreate(LCD_task,          "LCD_Task",   LCD_TASK_STACK_SIZE,
+                NULL, LCD_TASK_PRIORITY,   &LCD_Task_Handler);
+    xTaskCreate(Touch_task,        "Touch_Task", LTOUCH_TASK_STACK_SIZE,
+                NULL, TOUCH_TASK_PRIORITY, &TOUCH_Task_Handler);
 
     vTaskStartScheduler();
 }
 
 void LCD_task(void *pvParameters)
-{ // 初始化emWin
+{
+    (void)pvParameters;
     LCD_X_Config();
     WM_HWIN hClient;
     uint32_t notifyValue = 0;
@@ -149,65 +869,43 @@ void LCD_task(void *pvParameters)
 
     int ret = GUI_Init();
     if (ret != 0)
-        printf("GUI_Init failed with error code: %d\n", ret);
-    // HAL_Delay(10); // 确保 GUI 初始化完成
-    // HAL_IWDG_Refresh(&hiwdg); // 刷新看门狗
-    // FT6236_Init();
-    Gesture_Init(OnGestureDetected); // 初始化手势检测，注册回调函数
-                                     // HAL_IWDG_Refresh(&hiwdg); // 刷新看门狗
-    // ret = HAL_SPI_DeInit(&hspi2); // 先反初标化 SPI，确保干净的状标
-    // //HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15); // 反初始化 SPI2 相关 GPIO
-    // if (ret != HAL_OK)
-    //     printf("HAL_SPI_DeInit failed with error code: %d\n", ret);
+        printf("GUI_Init failed: %d\n", ret);
 
-    // SPI2_Init_Set_Prescaler (SPI_BAUDRATEPRESCALER_8); // 设置 SPI 时钟分频
-    // printf("SPI2 initialized with new prescaler.\n");
+    Gesture_Init(OnGestureDetected);
+    set_fatherwin();
 
-    // GUI_DispString("TEST");
-    set_fatherwin(); // 设置父窗标
+    /* 1. 先注册 Frame/Window 两个已知节点 */
+    App_RegisterDefaultScreens();
 
-    hPublicWin = emwin_CreateFramewin_Button();
-    WM_InvalidateWindow(hPublicWin);
+    /* 2. 从 Flash 重建循环链表（包含节点注册 + 循环链接） */
+    App_BuildFromFlash();
+
+    /* 3. 显示第一个页面 */
+    if (gpCurrentScreen != NULL)
+    {
+        hPublicWin = gpCurrentScreen->create();
+        if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
+        {
+            WM_InvalidateWindow(hPublicWin);
+        }
+    }
+
     while (GUI_Exec())
     {
     }
-    LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
+
+    DISPLAY_FlushFrame();
+
     while (1)
     {
         int guiUpdated = 0;
 
         if (xTaskNotifyWait(0, 0xFFFFFFFF, &notifyValue, 0) == pdTRUE)
         {
-            if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
-            {
-                WM_DeleteWindow(hPublicWin);
-                hPublicWin = 0;
-                while (GUI_Exec())
-                {
-                    guiUpdated = 1;
-                }
-            }
-
-            if (notifyValue == LCD_NOTIFY_SWITCH_TO_FRAME)
-            {
-                hPublicWin = emwin_CreateFramewin_Button();
-            }
-            else if (notifyValue == LCD_NOTIFY_SWITCH_TO_WINDOW)
-            {
-                hPublicWin = emwin_CreateWindow_Button();
-            }
-
-            if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
-            {
-                WM_InvalidateWindow(hPublicWin);
-                while (GUI_Exec())
-                {
-                    guiUpdated = 1;
-                }
-            }
+            App_ProcessScreenSwitch(notifyValue, &guiUpdated);
         }
 
-        ret = xQueueReceive(GUIQueueHandle, &GUI_msg, pdMS_TO_TICKS(20));
+        ret = xQueueReceive(GUIQueueHandle, &GUI_msg, pdMS_TO_TICKS(5));
         if (ret == pdTRUE)
         {
             switch (GUI_msg.type)
@@ -230,97 +928,86 @@ void LCD_task(void *pvParameters)
                 break;
             }
         }
+
         while (GUI_Exec())
         {
             guiUpdated = 1;
         }
+
         if (guiUpdated)
         {
-            LCD_X_DisplayDriver(0, LCD_X_SHOWBUFFER, NULL);
+            DISPLAY_FlushFrame();
         }
-        // vTaskDelay(10);
-        HAL_IWDG_Refresh(&hiwdg); // 刷新标立看门狗
-        vTaskDelay(30);
+
+        HAL_IWDG_Refresh(&hiwdg);
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
+}
+
+/* 读取一次触摸并驱动手势状态机；fromIsr=1 表示消费中断置位的坐标更新标志 */
+static void Touch_SampleAndDispatch(uint8_t fromIsr)
+{
+    if (fromIsr != 0U)
+    {
+        if ((TPR_Structure.TouchSta & TP_COORD_UD) == 0U)
+        {
+            return;
+        }
+        TPR_Structure.TouchSta &= (uint8_t)~TP_COORD_UD;
+    }
+
+    FT6236_Scan();
+    Gesture_Update((TPR_Structure.TouchSta & TP_PRES_DOWN) != 0U,
+                   (int)TPR_Structure.x[0], (int)TPR_Structure.y[0]);
 }
 
 void Touch_task(void *pvParameters)
 {
-    // FT6236_Init();
-    uint32_t ulNotificationValue;
+    (void)pvParameters;
 
-    /**==============================demo测试触摸================================== */
-    // if (TPR_Structure.TouchSta & TP_COORD_UD) // 触摸按下
-    // {
-    //     TPR_Structure.TouchSta &= ~TP_COORD_UD; // 清除标标
-    //     FT6236_Scan();                          // 读取坐标
-    //     printf("x轴坐标:\t%d\r\n", TPR_Structure.x[0]);
-    //     printf("Y轴坐标:\t%d\r\n", TPR_Structure.y[0]);
-    // }
-    /**==============================emwin 测试触摸,增加触摸状态================================== */
     while (1)
     {
-        // 阻塞等待通知，portMAX_DELAY表示永远等待
-        // 第一个参数pdTRUE表示收到通知后将通知值清0（二值信号量模式）
-        ulNotificationValue = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        /* 中断唤醒：第一次采样必须立刻做，避免按下事件延迟 */
+        (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        Touch_SampleAndDispatch(1U);
 
-        if (TPR_Structure.TouchSta & TP_COORD_UD)
+        /*
+         * 按住期间持续采样。FT6236 的 INT 只在状态跳变时产生下降沿，
+         * 仅靠中断无法得到连续的滑动轨迹，这里主动轮询直到抬手。
+         */
+        while ((TPR_Structure.TouchSta & TP_PRES_DOWN) != 0U)
         {
-            TPR_Structure.TouchSta &= ~TP_COORD_UD;
-            FT6236_Scan();
-            Gesture_Update(TPR_Structure.TouchSta & TP_PRES_DOWN, TPR_Structure.x[0], TPR_Structure.y[0]);
+            vTaskDelay(pdMS_TO_TICKS(TOUCH_SAMPLE_INTERVAL_MS));
+            Touch_SampleAndDispatch(0U);
         }
-        // vTaskDelay(10);
-        // HAL_IWDG_Refresh(&hiwdg); // 刷新标立看门狗
     }
 }
 
-// 你的触摸读取函数
 static void OnGestureDetected(GestureType type, int x, int y)
 {
-    msg.event_status = 1;
-    msg.type = GUI_KEY;
-    msg.event = type;
-    msg.x = x;
-    msg.y = y;
-    msg.data_v = 0;
-    printf("Gesture detected: %d, %d, %d\n", type, x, y);
-    // 发送到队列，不阻塞
+    EventMsg outMsg;
+
+    outMsg.event_status = 1;
+    outMsg.type = GUI_KEY;
+    outMsg.event = (uint8_t)type;
+    outMsg.x = (uint8_t)x;
+    outMsg.y = (uint8_t)y;
+    outMsg.data_v = 0;
+
+    printf("Gesture: %d, %d, %d\n", (int)type, x, y);
+
     if (GUIQueueHandle == NULL)
-        return; // 防止无效句柄
-    BaseType_t ret = xQueueSend(GUIQueueHandle, &msg, pdMS_TO_TICKS(5));
-    if (ret != pdPASS)
     {
-        // 队列已满，可处理错误
-        printf(" 队列已满\n");
+        return;
     }
-    /**
-switch (type) {
-    case GESTURE_SHORT_PRESS:// 短按
-                printf("短按\n");
-        break;
 
-    case GESTURE_LONG_PRESS:// 长按
-        printf("长按\n");
-        break;
-
-    case GESTURE_SWIPE_LEFT:// 左滑
-        printf("左滑\n");
-        break;
-
-    case GESTURE_SWIPE_RIGHT:// 右滑
-    printf("右滑\n");
-        break;
-
-    case GESTURE_SWIPE_UP:// 上滑
-        printf("上滑\n");
-        break;
-
-    case GESTURE_SWIPE_DOWN:// 下滑
-       printf("下滑\n");
-        break;
-
-    default:
-        break;
-}*/
+    /* 手势是瞬时事件，投递不阻塞触摸任务；队列满时丢弃最旧的一条 */
+    if (xQueueSend(GUIQueueHandle, &outMsg, 0U) != pdPASS)
+    {
+        EventMsg dropped;
+        if (xQueueReceive(GUIQueueHandle, &dropped, 0U) == pdPASS)
+        {
+            (void)xQueueSend(GUIQueueHandle, &outMsg, 0U);
+        }
+    }
 }

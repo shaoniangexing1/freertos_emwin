@@ -2,13 +2,16 @@
 #include "semphr.h"
 #include "task.h"
 #include "GUI.h"
+#include "stm32h5xx_hal.h"
 
 static SemaphoreHandle_t _Semaphore;
 static StaticSemaphore_t _Semaphore_Memory;
 
-// 时间函数：返回当前系统滴答数（单位 ms）
+// 时间函数：返回毫秒时间戳。
+// 不能再用 xTaskGetTickCount() * portTICK_PERIOD_MS：
+// tick 率较高时 portTICK_PERIOD_MS 会被整数截断成 0，导致 emWin 计时恒为 0。
 int GUI_X_GetTime(void) {
-    return xTaskGetTickCount() * portTICK_PERIOD_MS;
+    return (int)HAL_GetTick();
 }
 
 void GUI_X_Delay(int Period) {

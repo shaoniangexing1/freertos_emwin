@@ -7,18 +7,9 @@
 #define ID_TEXT_TITLE (GUI_ID_USER + 0x01) // 标题
 #define ID_EDIT_INPUT (GUI_ID_USER + 0x02) // 编辑框
 
-#define WIDTH 128
-#define HIGHT 64
-#define WIDTH_240 240
-#define HIGHT_240 240
-
-#if defined(LCD_SELECT) && (LCD_SELECT == COM_LCD_BSP_ST7789)
-#define WIN_WIDTH WIDTH_240
-#define WIN_HIGHT HIGHT_240
-#elif defined(LCD_SELECT) && (LCD_SELECT == COM_LCD_BSP_ST7785)
-#define WIN_WIDTH WIDTH_128
-#define WIN_HIGHT HIGHT_64
-#endif
+/* 窗口尺寸统一取显示配置，切换屏幕时无需改动本文件 */
+#define WIN_WIDTH DISPLAY_WIDTH
+#define WIN_HIGHT DISPLAY_HEIGHT
 //=============================
 // 控件创建表
 //=============================

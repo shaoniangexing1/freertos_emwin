@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H562xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace;./Middel/Display</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1602,6 +1602,26 @@
               <FileName>BSP_ST7785_SPI.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\BSP\BSP_ST7785_SPI.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Mid/Display</GroupName>
+          <Files>
+            <File>
+              <FileName>Display_Manager.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\Display\Display_Manager.c</FilePath>
+            </File>
+            <File>
+              <FileName>Display_ST7789.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\Display\Display_ST7789.c</FilePath>
+            </File>
+            <File>
+              <FileName>Display_ST7785.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\Display\Display_ST7785.c</FilePath>
             </File>
           </Files>
         </Group>

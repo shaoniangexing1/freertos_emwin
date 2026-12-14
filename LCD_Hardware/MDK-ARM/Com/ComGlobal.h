@@ -13,14 +13,11 @@
 #include "iwdg.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "Display_Config.h"
 #define HARDWARE_VERSION               "V1.0.0"
 #define SOFTWARE_VERSION               "V0.1.0"
 
-
-#define COM_LCD_BSP_ST7789  0 //240*240电容屏
-#define COM_LCD_BSP_ST7785  1 //128*64单色屏
-
-#define LCD_SELECT  COM_LCD_BSP_ST7789
+/* 屏幕选择已统一到 Display_Config.h，兼容宏由该头文件提供 */
 
 typedef enum{
     BMP,
