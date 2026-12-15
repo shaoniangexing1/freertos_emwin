@@ -47,7 +47,6 @@
 
 static uint8_t but_value1 = 0;
 static uint8_t but_value2 = 0;
-extern WM_HWIN hPublicWin;
 // USER START (Optionally insert additional defines)
 // USER END
 
@@ -315,12 +314,12 @@ static void _cbDialog(WM_MESSAGE *pMsg)
         PROGBAR_SetValue(hItem, but_value2); // 初始0
 
         {
-            WM_HWIN refreshItems[4];
+            AppDisplayHandle refreshItems[4];
             refreshItems[0] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_1);
             refreshItems[1] = WM_GetDialogItem(pMsg->hWin, ID_TEXT_2);
             refreshItems[2] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_0);
             refreshItems[3] = WM_GetDialogItem(pMsg->hWin, ID_PROGBAR_1);
-            GUI_RefreshMultiWidgetRect(refreshItems, 4, 2);
+            AppDisplay_RefreshMultiWidgetRect(refreshItems, 4, 2);
         }
 ret:        break;
     case WM_NOTIFY_PARENT:

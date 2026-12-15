@@ -91,6 +91,13 @@ virtualFolder:
             - path: Middel/Display/Display_ST7789.c
             - path: Middel/Display/Display_ST7785.c
           folders: []
+        - name: AppDisplay
+          files:
+            - path: Middel/AppDisplay/AppDisplay_Config.h
+            - path: Middel/AppDisplay/AppDisplay.h
+            - path: Middel/AppDisplay/AppDisplay_EMWIN.c
+            - path: Middel/AppDisplay/AppDisplay_LVGL.c
+          folders: []
         - name: FreeRtos
           files:
             - path: Middel/freertos/FreeRTOSConfig.h
@@ -171,6 +178,7 @@ targets:
         - Com
         - Com/cm_backtrace
         - Middel/Display
+        - Middel/AppDisplay
         - .cmsis/include
         - RTE/_LCD_Hardware
       libList: []

@@ -1,15 +1,21 @@
 #ifndef __APP_H__
 #define __APP_H__
 
-#include "Inf_ST7785_LCD.h"
+/*
+ * 页面管理器头文件。
+ *
+ * 应用框架依赖已收敛到 AppDisplay.h：
+ *   本文件不再 include GUI.h / WM.h / DIALOG.h，
+ *   因此切换 emWin/LVGL 不需要修改 app.h。
+ */
+
+#include "AppDisplay.h"
+#include "FreeRTOS.h"
 #include "queue.h"
-#include "ComGlobal.h"
-#include "GUI.h"
+#include "task.h"
+#include "Inf_Touch_gesture.h"
 #include "IWDG.h"
 #include "stdio.h"
-#include "WM.h"
-#include "Inf_Touch_gesture.h"
-#include "DIALOG.h"
 #include "stm32h5xx_hal_flash.h"
 
 extern void SPI2_Init_Set_Prescaler(uint32_t prescaler);
@@ -18,12 +24,10 @@ extern void SPI2_Init_Set_Prescaler(uint32_t prescaler);
  *  页面管理器 — 循环链表 + Flash 持久化
  *===============================================================*/
 
-typedef WM_HWIN (*AppScreenCreateFunc)(void);
-
 typedef struct AppScreenNode
 {
     uint32_t screenId;
-    AppScreenCreateFunc create;
+    AppDisplayCreateFunc create;
     uint8_t isHidden;              /* 1: 前后翻页时跳过；0: 正常参与翻页 */
     struct AppScreenNode *prev;
     struct AppScreenNode *next;
@@ -40,10 +44,7 @@ typedef struct
 #define APP_FLASH_MAGIC          0xA5C33E7BU
 #define APP_FLASH_VERSION        0x0100U
 
-#define APP_SCREEN_ID_FRAME      1U
-#define APP_SCREEN_ID_WINDOW     2U
-#define APP_SCREEN_ID_EDIT       3U
-#define APP_SCREEN_COUNT_DEFAULT 3
+/* 页面 ID 与默认数量由 AppDisplay.h 统一定义 */
 
 typedef struct
 {
@@ -63,11 +64,8 @@ extern const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT];
 
 void app_start(void);
 
-void GUI_RefreshWidgetRect(WM_HWIN hItem, int padding);
-void GUI_RefreshMultiWidgetRect(const WM_HWIN *pItems, int count, int padding);
-
-/* 页面注册与切换（供 GUI 回调使用） */
-BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppScreenCreateFunc create);
+/* 页面注册与切换（供页面回调使用） */
+BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppDisplayCreateFunc create);
 BaseType_t App_SwitchToScreenById(uint32_t screenId);
 BaseType_t App_SwitchToNextScreen(void);
 BaseType_t App_SwitchToPrevScreen(void);

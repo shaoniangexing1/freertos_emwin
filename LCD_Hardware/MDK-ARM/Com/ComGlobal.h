@@ -1,8 +1,15 @@
 #ifndef __COMGLOBAL_H__
 #define __COMGLOBAL_H__
 
+/*
+ * 全局兼容头文件。
+ *
+ * EventType/EventMsg 已迁移到 AppDisplay.h，应用层和触摸层不再依赖 emWin；
+ * 本文件保留 emWin 控件相关声明，供现有 emWin 页面代码继续使用。
+ */
 
-
+#include "AppDisplay.h"
+#include "Display_Config.h"
 #include "WM.h"
 #include "FRAMEWIN.h"
 #include "TEXT.h"
@@ -13,7 +20,7 @@
 #include "iwdg.h"
 #include "FreeRTOS.h"
 #include "task.h"
-#include "Display_Config.h"
+
 #define HARDWARE_VERSION               "V1.0.0"
 #define SOFTWARE_VERSION               "V0.1.0"
 
@@ -27,20 +34,7 @@ typedef enum{
     PNG
 }ImageType;
 
-typedef enum{
-	GUI_KEY,
-	GUI_MODBUS
-}EventType;
-
-// 事件结构体
-typedef struct {
-		uint8_t event_status;
-    EventType type;
-    uint8_t event;  //事件，长按短按，接受发送等  
-	  uint8_t data_v;
-    int x;             // 触摸X
-    int y;             // 触摸Y
-} EventMsg;
+/* EventType / EventMsg 现在来自 AppDisplay.h */
 
 /*********************************************************************
  *
@@ -57,21 +51,17 @@ typedef enum {
     GESTURE_SWIPE_DOWN     // 下滑
 } GestureType;
 
-#define MY_WM_KEY  (WM_USER+0x100)
+/* emWin 自定义消息号，数值与应用层抽象层保持一致 */
+#define MY_WM_KEY  APP_DISPLAY_KEY_MESSAGE_ID
 
 WM_HWIN EditModule_Create(void);
 void Emwin_Show_Image(char* File_src,ImageType type,U8 x,U8 y);
 WM_HWIN emwin_CreateFramewin_Button(void);
 WM_HWIN emwin_CreateWindow_Button(void);
 
-
 void set_fatherwin(void);
 
-
 extern GUI_CONST_STORAGE GUI_BITMAP bmbackgraund;
-
 extern GUI_CONST_STORAGE GUI_BITMAP bmbackgraound2;
-
-
 
 #endif /* __COMGLOBAL_H__ */

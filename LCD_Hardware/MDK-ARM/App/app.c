@@ -1,5 +1,4 @@
 #include "app.h"
-#include "Display_Port.h"
 #include "stdlib.h"
 #include "string.h"
 
@@ -20,10 +19,8 @@ TaskHandle_t TOUCH_Task_Handler;
 /*===============================================================
  *  全局变量
  *===============================================================*/
-extern SPI_HandleTypeDef hspi2;
-WM_HWIN hPublicWin;
-WM_HWIN hBtnWin;
-QueueHandle_t GUIQueueHandle; // GUI消息队列
+static AppDisplayHandle hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
+QueueHandle_t AppInputQueueHandle; // 与具体 UI 框架无关的输入事件队列
 
 /*===============================================================
  *  页面链表 — 运行时节点池（循环双向链表）
@@ -62,11 +59,6 @@ const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT] = {
  *===============================================================*/
 static void OnGestureDetected(GestureType type, int x, int y);
 
-extern WM_HWIN emwin_CreateFramewin_Button(void);
-extern WM_HWIN emwin_CreateWindow_Button(void);
-extern WM_HWIN EditModule_Create(void);
-extern void set_fatherwin(void);
-
 static AppScreenNode *App_AllocNode(void);
 static void App_FreeNode(AppScreenNode *pNode);
 static void App_DestroyAllNodes(void);
@@ -82,77 +74,7 @@ static AppScreenNode *App_FindNodeById(uint32_t screenId);
 static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated);
 static void App_RegisterDefaultScreens(void);
 
-/*===============================================================
- *  GUI 刷新辅助
- *===============================================================*/
-void GUI_RefreshWidgetRect(WM_HWIN hItem, int padding)
-{
-    GUI_RECT rect;
-    int x0, y0, x1, y1;
-
-    if ((hItem == 0) || !WM_IsWindow(hItem))
-    {
-        return;
-    }
-
-    WM_GetWindowRectEx(hItem, &rect);
-    x0 = rect.x0 - padding;
-    y0 = rect.y0 - padding;
-    x1 = rect.x1 + padding;
-    y1 = rect.y1 + padding;
-
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-
-    DISPLAY_FlushRect((uint16_t)x0, (uint16_t)y0,
-                      (uint16_t)x1, (uint16_t)y1);
-}
-
-void GUI_RefreshMultiWidgetRect(const WM_HWIN *pItems, int count, int padding)
-{
-    GUI_RECT rect, total;
-    int i, valid = 0, x0, y0, x1, y1;
-
-    if ((pItems == NULL) || (count <= 0))
-    {
-        return;
-    }
-
-    for (i = 0; i < count; i++)
-    {
-        if ((pItems[i] == 0) || !WM_IsWindow(pItems[i]))
-        {
-            continue;
-        }
-        WM_GetWindowRectEx(pItems[i], &rect);
-        if (!valid)
-        {
-            total = rect;
-            valid = 1;
-        }
-        else
-        {
-            if (rect.x0 < total.x0) total.x0 = rect.x0;
-            if (rect.y0 < total.y0) total.y0 = rect.y0;
-            if (rect.x1 > total.x1) total.x1 = rect.x1;
-            if (rect.y1 > total.y1) total.y1 = rect.y1;
-        }
-    }
-
-    if (valid)
-    {
-        x0 = total.x0 - padding;
-        y0 = total.y0 - padding;
-        x1 = total.x1 + padding;
-        y1 = total.y1 + padding;
-
-        if (x0 < 0) x0 = 0;
-        if (y0 < 0) y0 = 0;
-
-        DISPLAY_FlushRect((uint16_t)x0, (uint16_t)y0,
-                          (uint16_t)x1, (uint16_t)y1);
-    }
-}
+/* GUI 局部刷新接口已迁移到 AppDisplay 抽象层，见 AppDisplay.h */
 
 /*===============================================================
  *  节点池管理
@@ -647,7 +569,7 @@ uint32_t App_GetRegisteredCount(void)
 /*===============================================================
  *  页面注册（供启动时注册 Frame/Window 节点使用）
  *===============================================================*/
-BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppScreenCreateFunc create)
+BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppDisplayCreateFunc create)
 {
     if (pNode == NULL || create == NULL)
     {
@@ -788,9 +710,17 @@ BaseType_t App_SwitchToPrevScreen(void)
  *===============================================================*/
 static void App_RegisterDefaultScreens(void)
 {
-    App_RegisterScreen(&gFrameScreenNode, APP_SCREEN_ID_FRAME, emwin_CreateFramewin_Button);
-    App_RegisterScreen(&gWindowScreenNode, APP_SCREEN_ID_WINDOW, emwin_CreateWindow_Button);
-    App_RegisterScreen(&gEditScreenNode, APP_SCREEN_ID_EDIT, EditModule_Create);
+    /*
+     * 页面创建函数由应用显示中间层提供：
+     *   emWin 配置下返回 emwin_CreateXXX；
+     *   LVGL  配置下返回 LVGL 页面创建函数（当前为预留空实现）。
+     */
+    App_RegisterScreen(&gFrameScreenNode, APP_SCREEN_ID_FRAME,
+                       AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_FRAME));
+    App_RegisterScreen(&gWindowScreenNode, APP_SCREEN_ID_WINDOW,
+                       AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_WINDOW));
+    App_RegisterScreen(&gEditScreenNode, APP_SCREEN_ID_EDIT,
+                       AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_EDIT));
 
     /* 编辑框页面保留在链表里，允许按 ID 打开，但常规前后翻页时跳过。 */
     gEditScreenNode.isHidden = 1U;
@@ -822,25 +752,13 @@ static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated)
 
     gpCurrentScreen = pTargetScreen;
 
-    if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
-    {
-        WM_DeleteWindow(hPublicWin);
-        hPublicWin = 0;
-        while (GUI_Exec())
-        {
-            *pGuiUpdated = 1;
-        }
-    }
+    AppDisplay_DeleteWindow(hPublicScreen);
+    hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
+    (void)AppDisplay_Process(pGuiUpdated);
 
-    hPublicWin = gpCurrentScreen->create();
-    if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
-    {
-        WM_InvalidateWindow(hPublicWin);
-        while (GUI_Exec())
-        {
-            *pGuiUpdated = 1;
-        }
-    }
+    hPublicScreen = gpCurrentScreen->create();
+    AppDisplay_InvalidateWindow(hPublicScreen);
+    (void)AppDisplay_Process(pGuiUpdated);
 }
 
 /*===============================================================
@@ -848,8 +766,8 @@ static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated)
  *===============================================================*/
 void app_start(void)
 {
-    GUIQueueHandle = xQueueCreate(16, sizeof(EventMsg));
-    configASSERT(GUIQueueHandle != NULL);
+    AppInputQueueHandle = xQueueCreate(16, sizeof(AppDisplayEvent));
+    configASSERT(AppInputQueueHandle != NULL);
 
     xTaskCreate(LCD_task,          "LCD_Task",   LCD_TASK_STACK_SIZE,
                 NULL, LCD_TASK_PRIORITY,   &LCD_Task_Handler);
@@ -861,18 +779,21 @@ void app_start(void)
 
 void LCD_task(void *pvParameters)
 {
-    (void)pvParameters;
-    LCD_X_Config();
-    WM_HWIN hClient;
     uint32_t notifyValue = 0;
-    EventMsg GUI_msg = {0};
+    AppDisplayEvent guiMsg = {0};
+    BaseType_t queueResult = pdFALSE;
 
-    int ret = GUI_Init();
-    if (ret != 0)
-        printf("GUI_Init failed: %d\n", ret);
+    (void)pvParameters;
+
+    /*
+     * UI 框架相关初始化全部交给 AppDisplay 抽象层：
+     *   emWin 下会执行 LCD_X_Config + GUI_Init；
+     *   LVGL  下会执行 DISPLAY_Init（LVGL 本体初始化在预留适配层中补充）。
+     */
+    AppDisplay_Init();
 
     Gesture_Init(OnGestureDetected);
-    set_fatherwin();
+    AppDisplay_OnReady();
 
     /* 1. 先注册 Frame/Window 两个已知节点 */
     App_RegisterDefaultScreens();
@@ -883,18 +804,12 @@ void LCD_task(void *pvParameters)
     /* 3. 显示第一个页面 */
     if (gpCurrentScreen != NULL)
     {
-        hPublicWin = gpCurrentScreen->create();
-        if ((hPublicWin != 0) && WM_IsWindow(hPublicWin))
-        {
-            WM_InvalidateWindow(hPublicWin);
-        }
+        hPublicScreen = gpCurrentScreen->create();
+        AppDisplay_InvalidateWindow(hPublicScreen);
     }
 
-    while (GUI_Exec())
-    {
-    }
-
-    DISPLAY_FlushFrame();
+    (void)AppDisplay_Process(NULL);
+    AppDisplay_Flush();
 
     while (1)
     {
@@ -905,44 +820,32 @@ void LCD_task(void *pvParameters)
             App_ProcessScreenSwitch(notifyValue, &guiUpdated);
         }
 
-        ret = xQueueReceive(GUIQueueHandle, &GUI_msg, pdMS_TO_TICKS(2));
-        if (ret == pdTRUE)
+        queueResult = xQueueReceive(AppInputQueueHandle, &guiMsg, pdMS_TO_TICKS(2));
+        if (queueResult == pdTRUE)
         {
-            switch (GUI_msg.type)
+            switch (guiMsg.type)
             {
-            case GUI_KEY:
-                hClient = WM_GetClientWindow(hPublicWin);
-                if (hClient != NULL && WM_IsWindow(hClient))
-                {
-                    WM_MESSAGE wm_message = {0};
-                    wm_message.MsgId = MY_WM_KEY;
-                    wm_message.Data.v = ((uint32_t)GUI_msg.event << 16) |
-                                        ((uint32_t)GUI_msg.x << 8) |
-                                        (uint32_t)GUI_msg.y;
-                    WM_SendMessage(hClient, &wm_message);
-                }
+            case APP_DISPLAY_EVENT_KEY:
+                AppDisplay_SendKeyEvent(hPublicScreen, guiMsg.event, guiMsg.x, guiMsg.y);
                 break;
-            case GUI_MODBUS:
+            case APP_DISPLAY_EVENT_MODBUS:
                 break;
             default:
                 break;
             }
         }
 
-        while (GUI_Exec())
-        {
-            guiUpdated = 1;
-        }
+        (void)AppDisplay_Process(&guiUpdated);
 
         if (guiUpdated)
         {
-            DISPLAY_FlushFrame();
+            AppDisplay_Flush();
         }
 
         HAL_IWDG_Refresh(&hiwdg);
         /* 有事件时只让出 CPU，不再固定延时；空闲时才短延时降低功耗。
          * 原来固定 10ms 延时会在切页后白白拖慢下一帧的响应。 */
-        if ((guiUpdated == 0) && (ret != pdTRUE))
+        if ((guiUpdated == 0) && (queueResult != pdTRUE))
         {
             vTaskDelay(pdMS_TO_TICKS(1));
         }
@@ -994,10 +897,10 @@ void Touch_task(void *pvParameters)
 
 static void OnGestureDetected(GestureType type, int x, int y)
 {
-    EventMsg outMsg;
+    AppDisplayEvent outMsg;
 
     outMsg.event_status = 1;
-    outMsg.type = GUI_KEY;
+    outMsg.type = APP_DISPLAY_EVENT_KEY;
     outMsg.event = (uint8_t)type;
     outMsg.x = (uint8_t)x;
     outMsg.y = (uint8_t)y;
@@ -1008,18 +911,18 @@ static void OnGestureDetected(GestureType type, int x, int y)
     printf("Gesture: %d, %d, %d\n", (int)type, x, y);
 #endif
 
-    if (GUIQueueHandle == NULL)
+    if (AppInputQueueHandle == NULL)
     {
         return;
     }
 
     /* 手势是瞬时事件，投递不阻塞触摸任务；队列满时丢弃最旧的一条 */
-    if (xQueueSend(GUIQueueHandle, &outMsg, 0U) != pdPASS)
+    if (xQueueSend(AppInputQueueHandle, &outMsg, 0U) != pdPASS)
     {
-        EventMsg dropped;
-        if (xQueueReceive(GUIQueueHandle, &dropped, 0U) == pdPASS)
+        AppDisplayEvent dropped;
+        if (xQueueReceive(AppInputQueueHandle, &dropped, 0U) == pdPASS)
         {
-            (void)xQueueSend(GUIQueueHandle, &outMsg, 0U);
+            (void)xQueueSend(AppInputQueueHandle, &outMsg, 0U);
         }
     }
 }

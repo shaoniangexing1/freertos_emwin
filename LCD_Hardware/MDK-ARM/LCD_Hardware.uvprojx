@@ -10,6 +10,7 @@
       <TargetName>LCD_Hardware</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
+      <pArmCC>6240000::V6.24::ARMCLANG</pArmCC>
       <pCCUsed>6240000::V6.24::ARMCLANG</pCCUsed>
       <uAC6>1</uAC6>
       <TargetOption>
@@ -81,7 +82,7 @@
           </BeforeMake>
           <AfterMake>
             <RunUserProg1>0</RunUserProg1>
-            <RunUserProg2>1</RunUserProg2>
+            <RunUserProg2>0</RunUserProg2>
             <UserProg1Name></UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
@@ -340,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H562xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace;./Middel/Display</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace;./Middel/Display;./Middel/AppDisplay</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1622,6 +1623,31 @@
               <FileName>Display_ST7785.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Middel\Display\Display_ST7785.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Mid/AppDisplay</GroupName>
+          <Files>
+            <File>
+              <FileName>AppDisplay_Config.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\AppDisplay\AppDisplay_Config.h</FilePath>
+            </File>
+            <File>
+              <FileName>AppDisplay.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\AppDisplay\AppDisplay.h</FilePath>
+            </File>
+            <File>
+              <FileName>AppDisplay_EMWIN.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\AppDisplay\AppDisplay_EMWIN.c</FilePath>
+            </File>
+            <File>
+              <FileName>AppDisplay_LVGL.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\AppDisplay\AppDisplay_LVGL.c</FilePath>
             </File>
           </Files>
         </Group>
