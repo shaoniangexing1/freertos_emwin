@@ -6,8 +6,8 @@
 /*
  * 页面通过 FontStore 中间层获取 XBF 字体，不直接依赖 W25Q128/QSPI 后端。
  * 中文字符串用 \x 转义写 UTF-8 字节，避免源文件编码/编译器设置导致乱码：
- *   "你好杨凯凯" 的 UTF-8 编码：
- *     你 E4 BD A0  好 E5 A5 BD  杨 E6 9D A8  凯 E5 87 AF  凯 E5 87 AF
+ *   "杨凯凯" 的 UTF-8 编码：
+ *     杨 E6 9D A8  凯 E5 87 AF  凯 E5 87 AF
  * emWin 已在 FontStore_GUI_Init() 中调用 GUI_UC_SetEncodeUTF8()，
  * 会把这些字节解码成 Unicode 码点，再经 XBF 回调从 W25Q128 取字模。
  */
@@ -16,6 +16,12 @@
 #include "TEXT.h"
 #include "app.h"
 #include "FontStore_GUI.h"
+#include <stdio.h>
+
+/* 诊断/标题文本缓冲：TEXT_SetText 只保存指针，必须用静态存储 */
+static char s_titleBuf[48];
+static char s_errBuf[48];
+static char s_idBuf[48];
 
 /*------------------------------ 控件 ID ------------------------------*/
 #define ID_CHINESE_WIN     (GUI_ID_USER + 0x00)
@@ -29,10 +35,10 @@
 #define WIN_HEIGHT DISPLAY_HEIGHT
 
 /*------------------------------ 中文文本（UTF-8 转义） --------------*/
-/* "你好杨凯凯" */
-#define CN_GREETING  "\xE4\xBD\xA0\xE5\xA5\xBD\xE6\x9D\xA8\xE5\x87\xAF\xE5\x87\xAF"
-/* "中文显示测试" */
-#define CN_SUBTITLE  "\xE4\xB8\xAD\xE6\x96\x87\xE6\x98\xBE\xE7\xA4\xBA\xE6\xB5\x8B\xE8\xAF\x95"
+/* "杨凯凯" */
+#define CN_GREETING  "\xE6\x9D\xA8\xE5\x87\xAF\xE5\x87\xAF"
+/* "字库已扩充，支持任意汉字"（含全角逗号，验证完整 GB2312 字符集） */
+#define CN_SUBTITLE  "\xE5\xAD\x97\xE5\xBA\x93\xE5\xB7\xB2\xE6\x89\xA9\xE5\x85\x85\xEF\xBC\x8C\xE6\x94\xAF\xE6\x8C\x81\xE4\xBB\xBB\xE6\x84\x8F\xE6\xB1\x89\xE5\xAD\x97"
 
 /*------------------------------ 控件创建表 --------------------------*/
 static const GUI_WIDGET_CREATE_INFO _aChineseCreate[] = {
@@ -79,14 +85,24 @@ static void _cbChinese(WM_MESSAGE *pMsg)
     case WM_INIT_DIALOG:
         pXbfFont = (const GUI_FONT *)FontStore_GUI_GetFont();
 
-        /* 页面标题：白字显示在深蓝标题条上，不依赖 XBF 字库 */
+        /* 页面标题：白字显示在深蓝标题条上，不依赖 XBF 字库。
+         * 顺带标出字库来源，方便确认是否落到了片内回退。 */
         hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_TITLE);
         TEXT_SetFont(hItem, GUI_FONT_16_1);
-        TEXT_SetText(hItem, "FontStore XBF Demo");
+        if (FontStore_GUI_GetSource() == FONT_STORE_GUI_SRC_EXTERNAL)
+        {
+            snprintf(s_titleBuf, sizeof(s_titleBuf), "XBF Demo - W25Q128");
+        }
+        else
+        {
+            snprintf(s_titleBuf, sizeof(s_titleBuf), "XBF Demo - INTERNAL step=%d",
+                     FontStore_GUI_GetStep());
+        }
+        TEXT_SetText(hItem, s_titleBuf);
         TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
         TEXT_SetTextColor(hItem, GUI_WHITE);
 
-        /* 中文主文本：你好杨凯凯；字库不可用时降级为可见的 ASCII 提示 */
+        /* 中文主文本：杨凯凯；字库不可用时降级为可见的 ASCII 提示 */
         hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_TEXT);
         if (pXbfFont != NULL)
         {
@@ -96,7 +112,9 @@ static void _cbChinese(WM_MESSAGE *pMsg)
         else
         {
             TEXT_SetFont(hItem, GUI_FONT_16_1);
-            TEXT_SetText(hItem, "XBF font NOT ready");
+            snprintf(s_errBuf, sizeof(s_errBuf), "XBF FAIL step=%d src=%d",
+                     FontStore_GUI_GetStep(), FontStore_GUI_GetSource());
+            TEXT_SetText(hItem, s_errBuf);
         }
         TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
         TEXT_SetTextColor(hItem, GUI_DARKBLUE);
@@ -111,7 +129,9 @@ static void _cbChinese(WM_MESSAGE *pMsg)
         else
         {
             TEXT_SetFont(hItem, GUI_FONT_13_1);
-            TEXT_SetText(hItem, "Check W25Q128 ID 0xEF4018");
+            snprintf(s_idBuf, sizeof(s_idBuf), "W25Q128 ID=0x%06X",
+                     FontStore_GUI_GetFlashID());
+            TEXT_SetText(hItem, s_idBuf);
         }
         TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
         TEXT_SetTextColor(hItem, GUI_BLACK);

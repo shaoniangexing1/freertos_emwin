@@ -54,6 +54,11 @@ typedef struct
  * pImage 为内部 Flash 中的字库镜像。返回 0 表示字库可用。 */
 int FontStore_EnsureFont(const FontStore_Image *pImage);
 
+/* 仅校验 W25Q128 中已有字库的标记（magic + size），不写入、不回读整个镜像。
+ * 用于"内部不嵌镜像"模式：字库已预先写入外部 Flash，上电快速确认即可用。
+ * expectedSize 为期望的字库字节数。返回 0 表示字库已就绪。 */
+int FontStore_CheckFont(uint32_t expectedSize);
+
 /* 读取 W25Q128 的 JEDEC ID，用于验证硬件通信。返回 24 位 ID，失败返回 0。 */
 uint32_t FontStore_ReadID(void);
 

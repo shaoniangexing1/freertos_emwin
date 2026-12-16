@@ -30,13 +30,30 @@
 #endif
 
 /*===============================================================
+ *  内部 Flash 字库镜像开关（省空间 vs 自写库能力）
+ *  1 = 把完整 XBF 镜像（约 647KB）编译进内部 Flash：
+ *      上电可自动把字库写入空白 W25Q128，并在外部失败时片内回退。
+ *  0 = 不编译镜像（默认，省约 647KB 内部 Flash）：
+ *      字库须已存在于 W25Q128；上电只校验标记，直接用外部字库。
+ *
+ *  出厂/换 Flash 时临时设 1 烧录一次完成自写库，之后设回 0 重新编译
+ *  即可同时拿到"外部字库"和"省内部 Flash"。详见修改说明文档。
+ *===============================================================*/
+#ifndef FONT_STORE_EMBED_INTERNAL_IMAGE
+#define FONT_STORE_EMBED_INTERNAL_IMAGE 0U
+#endif
+
+/*===============================================================
  *  W25Q128 硬件与字库布局配置
  *===============================================================*/
 
 /* 字库在 W25Q128 内的起始地址（字节），XBF 文件从该地址开始写入 */
 #define FONT_STORE_FLASH_FONT_ADDR   0x00000000UL
 
-/* 字库保留区大小：GB2312 16x16 XBF 约 300KB，预留 1MB */
+/* 字库保留区大小：完整 GB2312 16x16 XBF 约 647KB（索引表 384KB + 字模 263KB），
+ * 预留 1MB；由 gen_xbf.py 的 FLASH_FONT_SIZE 断言保证不越界。
+ * 索引表按 Unicode 码点连续范围排布，LastChar=U+FFE5 时约 384KB，
+ * 扩字符集主要增加的是索引表而非字模。 */
 #define FONT_STORE_FLASH_FONT_SIZE   (1024UL * 1024UL)
 
 /* 字库标记扇区：放在字库区之后的独立 4KB 扇区，避免破坏 XBF 数据的直接映射。
@@ -44,10 +61,12 @@
 #define FONT_STORE_MAGIC_ADDR        (FONT_STORE_FLASH_FONT_ADDR + FONT_STORE_FLASH_FONT_SIZE)
 #define FONT_STORE_MAGIC_VALUE       0x58424647UL  /* 'XBFG' */
 
-/* OCTOSPI 时钟源 HCLK = 250MHz，以下为分频后的 SCK：
- *   4 -> 62.5MHz  默认，稳妥（低于 W25Q128 104MHz 上限）
- *   8 -> 31.25MHz 杜邦线/信号差时改用此值
- *   3 -> 83.3MHz  排线短、信号好时可尝试 */
+/* OCTOSPI 时钟分频（HCLK=250MHz）：
+ *   4  -> SCK 62.5MHz（当前默认，低于 W25Q128 104MHz 上限，PCB 板级走线适用）
+ *   8  -> SCK 31.25MHz（信号裕量不足时降速）
+ *   16 -> SCK 15.6MHz（飞线/长线排障用）
+ * W25Q128 在 PCB 上焊接，走线短、信号完整性好，故用分频 4。
+ * 降低速率只影响首次写字库耗时；正常显示每次只读几十字节，无感。 */
 #define FONT_STORE_XSPI_PRESCALER    4U
 
 /* 字库类型：使用 emWin 标准比例位图 XBF（FontCvt 生成时选 Standard） */

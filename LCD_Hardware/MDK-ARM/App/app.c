@@ -573,6 +573,18 @@ void app_start(void)
     vTaskStartScheduler();
 }
 
+/*===============================================================
+ *  字库首次写入的看门狗钩子（覆盖 Inf_W25Q128.c 的弱符号）
+ *
+ *  完整 GB2312 字库约 647KB，首次擦除 + 页写 + 回读校验耗时较长，
+ *  可能超过 IWDG 约 16s 的超时。W25Q128 驱动在每次扇区擦除、
+ *  页写和回读校验块后调用 W25Q128_Yield()，这里负责喂狗。
+ *===============================================================*/
+void W25Q128_Yield(void)
+{
+    HAL_IWDG_Refresh(&hiwdg);
+}
+
 void LCD_task(void *pvParameters)
 {
     uint32_t notifyValue = 0;

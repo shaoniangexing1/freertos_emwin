@@ -6,9 +6,13 @@
 /*
  * W25Q128 驱动实现（OCTOSPI1 / HAL_XSPI，间接模式单线指令 + 四线数据）
  *
- * 使用单线指令/地址 + 四线数据读取（命令 0xEB，Fast Read Quad I/O），
- * 写/擦除使用单线命令。这样即使 Quad Enable 位未置位，读 ID/写使能/
- * 擦除/页写这些基础命令仍可用，便于上板先验证硬件。
+ * 读取使用 0x6B（Fast Read Quad Output）：1 线指令 + 1 线地址 + 8 dummy
+ * + 4 线数据，与下面 W25Q128_Read() 里 HAL_XSPI_ADDRESS_1_LINE /
+ * DATA_4_LINES / DummyCycles=8 的配置严格匹配。
+ *
+ * 注意：此前误用 0xEB（Fast Read Quad I/O），该命令要求【4 线地址】+ mode byte，
+ * 与单线地址配置不匹配，Flash 按四线解释地址 -> 回读全是 0xFF。已改为 0x6B。
+ * 写/擦除使用单线命令，与 Quad Enable 位无关。
  */
 
 /*---------- W25Q128 指令集 ----------*/
@@ -19,7 +23,7 @@
 #define W25X_WRITE_STATUS_REG1  0x01U
 #define W25X_WRITE_STATUS_REG2  0x50U
 #define W25X_READ_DATA          0x03U
-#define W25X_FAST_READ_QUAD     0xEBU  /* 1线指令/地址，4线数据，连续读模式 */
+#define W25X_FAST_READ_QUAD     0x6BU  /* Fast Read Quad Output: 1线指令/地址 + 4线数据 */
 #define W25X_PAGE_PROGRAM       0x02U
 #define W25X_SECTOR_ERASE       0x20U
 #define W25X_BLOCK32K_ERASE     0x52U
@@ -38,6 +42,12 @@
 /* XIP 后端扩展时需要访问同一外设句柄，故全局可见 */
 XSPI_HandleTypeDef g_hxspi = {0};
 static uint8_t g_xspi_initialized = 0U;
+
+/* 长耗时擦写的进度钩子：默认空实现，应用层可覆盖为喂狗等动作。
+ * 用 __attribute__((weak)) 而非 CMSIS 的 __weak，避免依赖头文件包含顺序。 */
+__attribute__((weak)) void W25Q128_Yield(void)
+{
+}
 
 /*---------- 底层命令封装 ----------*/
 
@@ -143,6 +153,7 @@ static int W25X_WaitReady(uint32_t timeoutMs)
 {
     uint8_t status = 0U;
     uint32_t tickstart = HAL_GetTick();
+    int readFail = 0;
 
     do
     {
@@ -153,8 +164,16 @@ static int W25X_WaitReady(uint32_t timeoutMs)
                 return 0;
             }
         }
+        else
+        {
+            readFail++;
+        }
     } while ((HAL_GetTick() - tickstart) < timeoutMs);
 
+    /* 诊断关键：status=0xFF 通常是 MISO 无响应（接线/CS/时钟问题）；
+     * readFail 很大说明读状态寄存器命令本身失败。 */
+    W25Q_DBG("[W25Q] WaitReady TIMEOUT status=0x%02X readFail=%d\r\n",
+             status, readFail);
     return -1;
 }
 
@@ -230,20 +249,28 @@ int W25Q128_Init(void)
 
     if (HAL_XSPI_Init(&g_hxspi) != HAL_OK)
     {
+        W25Q_DBG("[W25Q] Init HAL_XSPI_Init FAILED\r\n");
         return -1;
     }
 
     g_xspi_initialized = 1U;
+    W25Q_DBG("[W25Q] Init OK prescaler=%u\r\n", (unsigned)FONT_STORE_XSPI_PRESCALER);
 
     /* 置位 QE（Quad Enable），使 IO2/IO3 作为数据线 */
     if (W25X_ReadStatusReg(W25X_READ_STATUS_REG2, &status2) == 0)
     {
+        W25Q_DBG("[W25Q] SR2=0x%02X (QE bit=%d)\r\n",
+                 status2, (status2 & W25X_STATUS_QE) ? 1 : 0);
         if ((status2 & W25X_STATUS_QE) == 0U)
         {
-            status2 |= W25X_STATUS_QE;
-            (void)W25X_WriteStatusReg2(status2);
-            (void)W25X_WaitReady(W25X_TIMEOUT_MS);
+            int wr = W25X_WriteStatusReg2(status2 | W25X_STATUS_QE);
+            int rd = W25X_WaitReady(W25X_TIMEOUT_MS);
+            W25Q_DBG("[W25Q] set QE wr=%d wait=%d\r\n", wr, rd);
         }
+    }
+    else
+    {
+        W25Q_DBG("[W25Q] ReadStatusReg2 FAILED (QE not set!)\r\n");
     }
 
     return 0;
@@ -276,14 +303,21 @@ uint32_t W25Q128_ReadID(void)
 
     if (HAL_XSPI_Command(&g_hxspi, &s_command, HAL_XSPI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
+        W25Q_DBG("[W25Q] ReadID CMD FAILED\r\n");
         return 0U;
     }
     if (HAL_XSPI_Receive(&g_hxspi, id, HAL_XSPI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
+        W25Q_DBG("[W25Q] ReadID RECV FAILED\r\n");
         return 0U;
     }
 
-    return ((uint32_t)id[0] << 16) | ((uint32_t)id[1] << 8) | (uint32_t)id[2];
+    {
+        uint32_t jedec = ((uint32_t)id[0] << 16) | ((uint32_t)id[1] << 8) | (uint32_t)id[2];
+        W25Q_DBG("[W25Q] ReadID = 0x%06X (raw %02X %02X %02X) expect 0x%06X\r\n",
+                 jedec, id[0], id[1], id[2], (unsigned)W25Q128_JEDEC_ID);
+        return jedec;
+    }
 }
 
 int W25Q128_Read(uint32_t addr, uint8_t *pData, uint32_t len)
@@ -295,21 +329,31 @@ int W25Q128_Read(uint32_t addr, uint8_t *pData, uint32_t len)
         return -1;
     }
 
-    /* 四线快速读：1线指令 0xEB + 1线24位地址 + 8 dummy + 4线数据 */
     s_command.OperationType      = HAL_XSPI_OPTYPE_COMMON_CFG;
     s_command.IOSelect           = HAL_XSPI_SELECT_IO_3_0;
     s_command.InstructionMode    = HAL_XSPI_INSTRUCTION_1_LINE;
     s_command.InstructionWidth   = HAL_XSPI_INSTRUCTION_8_BITS;
-    s_command.Instruction        = W25X_FAST_READ_QUAD;
     s_command.AddressMode        = HAL_XSPI_ADDRESS_1_LINE;
     s_command.AddressWidth       = HAL_XSPI_ADDRESS_24_BITS;
     s_command.Address            = addr;
     s_command.AlternateBytesMode = HAL_XSPI_ALT_BYTES_NONE;
+    s_command.DQSMode            = HAL_XSPI_DQS_DISABLE;
+    s_command.SIOOMode           = HAL_XSPI_SIOO_INST_EVERY_CMD;
+
+#if (W25Q128_READ_SINGLE_LINE)
+    /* 单线普通读 0x03：1线指令 + 1线24位地址 + 0 dummy + 1线数据。
+     * 只用 IO0(DI)/IO1(DO)，不依赖 IO2/IO3，调试对比用。 */
+    s_command.Instruction        = W25X_READ_DATA;
+    s_command.DataMode           = HAL_XSPI_DATA_1_LINE;
+    s_command.DataLength         = len;
+    s_command.DummyCycles        = 0U;
+#else
+    /* 四线快速读 0x6B：1线指令 + 1线24位地址 + 8 dummy + 4线数据 */
+    s_command.Instruction        = W25X_FAST_READ_QUAD;
     s_command.DataMode           = HAL_XSPI_DATA_4_LINES;
     s_command.DataLength         = len;
     s_command.DummyCycles        = W25X_DUMMY_CYCLES_QUAD;
-    s_command.DQSMode            = HAL_XSPI_DQS_DISABLE;
-    s_command.SIOOMode           = HAL_XSPI_SIOO_INST_EVERY_CMD;
+#endif
 
     if (HAL_XSPI_Command(&g_hxspi, &s_command, HAL_XSPI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
@@ -388,38 +432,66 @@ int W25Q128_Write(uint32_t addr, const uint8_t *pData, uint32_t len)
         return -1;
     }
 
+    W25Q_DBG("[W25Q] Write START addr=0x%06X len=%u\r\n", (unsigned)addr, (unsigned)len);
+
     /* 按扇区擦除覆盖到的范围 */
     {
         uint32_t startSector = addr & ~(W25Q128_SECTOR_SIZE - 1U);
         uint32_t endAddr = (len > 0U) ? (addr + len - 1U) : addr;
         uint32_t endSector = endAddr & ~(W25Q128_SECTOR_SIZE - 1U);
         uint32_t s;
+        uint32_t sectorIdx = 0U;
 
+        W25Q_DBG("[W25Q] erase sectors 0x%06X..0x%06X\r\n",
+                 (unsigned)startSector, (unsigned)endSector);
         for (s = startSector; s <= endSector; s += W25Q128_SECTOR_SIZE)
         {
             if (W25Q128_EraseSector(s) != 0)
             {
+                W25Q_DBG("[W25Q] ERASE FAIL at sector 0x%06X (idx=%u)\r\n",
+                         (unsigned)s, (unsigned)sectorIdx);
                 return -1;
             }
+            W25Q128_Yield();
+            sectorIdx++;
+            if ((sectorIdx & 0x1FU) == 0U)   /* 每 32 个扇区报一次进度 */
+            {
+                W25Q_DBG("[W25Q] erased %u sectors...\r\n", (unsigned)sectorIdx);
+            }
         }
+        W25Q_DBG("[W25Q] erase DONE (%u sectors)\r\n", (unsigned)sectorIdx);
     }
 
     /* 分页写入 */
-    while (offset < len)
+    W25Q_DBG("[W25Q] page program START\r\n");
     {
-        curAddr = addr + offset;
-        chunk = W25Q128_PAGE_SIZE - (curAddr % W25Q128_PAGE_SIZE);
-        if (chunk > (len - offset))
+        uint32_t pageIdx = 0U;
+        while (offset < len)
         {
-            chunk = len - offset;
+            curAddr = addr + offset;
+            chunk = W25Q128_PAGE_SIZE - (curAddr % W25Q128_PAGE_SIZE);
+            if (chunk > (len - offset))
+            {
+                chunk = len - offset;
+            }
+            if (W25Q128_PageProgram(curAddr, pData + offset, chunk) != 0)
+            {
+                W25Q_DBG("[W25Q] PAGE PROGRAM FAIL addr=0x%06X len=%u (idx=%u)\r\n",
+                         (unsigned)curAddr, (unsigned)chunk, (unsigned)pageIdx);
+                return -1;
+            }
+            W25Q128_Yield();
+            offset += chunk;
+            pageIdx++;
+            if ((pageIdx & 0x3FU) == 0U)   /* 每 64 页报一次进度 */
+            {
+                W25Q_DBG("[W25Q] programmed %u pages...\r\n", (unsigned)pageIdx);
+            }
         }
-        if (W25Q128_PageProgram(curAddr, pData + offset, chunk) != 0)
-        {
-            return -1;
-        }
-        offset += chunk;
+        W25Q_DBG("[W25Q] page program DONE (%u pages)\r\n", (unsigned)pageIdx);
     }
 
+    W25Q_DBG("[W25Q] Write DONE\r\n");
     return 0;
 }
 
