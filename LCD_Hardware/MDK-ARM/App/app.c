@@ -26,6 +26,15 @@ TaskHandle_t TOUCH_Task_Handler;
 static AppDisplayHandle hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
 QueueHandle_t AppInputQueueHandle; // 与具体 UI 框架无关的输入事件队列
 
+/*
+ * 切页请求队列：每次滑动投递一个"目标节点指针"，LCD 任务逐条处理。
+ * 之前用 xTaskNotify(eSetValueWithOverwrite) 只有一个值槽，连续快速滑动时
+ * 后一条通知会覆盖前一条，中间的切页被整段吞掉（表现为"好几下无响应，
+ * 然后突然切一次"）。队列保证每一滑都对应一次切页。
+ */
+static QueueHandle_t gSwitchQueueHandle;
+#define APP_SWITCH_QUEUE_LENGTH 8U
+
 /*===============================================================
  *  页面链表 — 运行时节点池（循环双向链表）
  *===============================================================*/
@@ -56,8 +65,52 @@ static AppScreenNode gChineseScreenNode;
 const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT] = {
     { APP_SCREEN_ID_FRAME,   0U },
     { APP_SCREEN_ID_WINDOW,  0U },
-    { APP_SCREEN_ID_EDIT,    1U },  /* 编辑页保留但不参与常规翻页 */
-    { APP_SCREEN_ID_CHINESE, 0U },  /* 中文显示页 */
+    { APP_SCREEN_ID_CHINESE, 0U },  /* 文字/中文页，ID=3，参与左右滑 */
+    { APP_SCREEN_ID_EDIT,    1U },  /* 编辑页 ID=4，隐藏，不参与左右滑 */
+};
+
+/*===============================================================
+ *  左右滑动的页面顺序（显式列表）
+ *
+ *  手势层只产生 GESTURE_SWIPE_LEFT / RIGHT，页面切换由本表决定：
+ *  左滑取下一项、右滑取上一项，到末尾/开头后循环。
+ *  新增页面时只需把 ID 与节点一起加进下面两张表，就一定会出现
+ *  在左右滑序列中，不再依赖循环链表 + isHidden 的间接判断。
+ *
+ *  当前顺序（与界面 ID 编号一致）：
+ *    1 = FRAME(图片页1) -> 2 = WINDOW(图片页2) -> 3 = CHINESE(文字页) -> 回到 1
+ *  EDIT 页（ID=4）设计上隐藏，不列入滑动序列。
+ *===============================================================*/
+static const uint32_t gSwipeScreenOrder[] = {
+    APP_SCREEN_ID_FRAME,
+    APP_SCREEN_ID_WINDOW,
+    APP_SCREEN_ID_CHINESE,
+};
+#define APP_SWIPE_SCREEN_COUNT  (sizeof(gSwipeScreenOrder) / sizeof(gSwipeScreenOrder[0]))
+
+/*
+ * 与 gSwipeScreenOrder 一一对应的节点指针表。
+ * 滑动切换直接用节点指针，不再"表里的 ID -> App_FindNodeById 二次查找"，
+ * 从根上消除 ID 值/索引不一致导致切页被静默丢弃的问题。
+ */
+static AppScreenNode * const gSwipeNodeOrder[APP_SWIPE_SCREEN_COUNT] = {
+    &gFrameScreenNode,
+    &gWindowScreenNode,
+    &gChineseScreenNode,
+};
+
+/*
+ * 独立的滑动游标：显式记录"当前在滑动序列中的位置"。
+ * 切页不读取 gpCurrentScreen 反推位置，也不经过 screenId / ID 索引 / 链表。
+ */
+static uint32_t s_swipeIndex = 0U;
+
+/* 允许通过通知值（节点指针）切换的合法节点集合，用于校验通知值不是野指针 */
+static AppScreenNode * const gKnownScreenNodes[APP_SCREEN_COUNT_DEFAULT] = {
+    &gFrameScreenNode,
+    &gWindowScreenNode,
+    &gChineseScreenNode,
+    &gEditScreenNode,
 };
 
 /*===============================================================
@@ -71,14 +124,14 @@ static void App_DestroyAllNodes(void);
 static void App_RebuildIdIndex(void);
 static void App_BuildCircularList(const uint32_t *pIds, uint32_t count);
 static void App_ApplyFactoryScreenFlags(void);
-static BaseType_t App_FindVisibleNeighbor(const AppScreenNode *pStart, int direction, AppScreenNode **ppNode);
-static void App_BuildFromFlash(void);
-static void App_WriteFlash(const AppScreenFlashData *pData, uint32_t dataSize);
-static BaseType_t App_ReadFlash(AppScreenFlashData *pData, uint32_t bufSize);
-static BaseType_t App_IsFlashDataValid(void);
 static AppScreenNode *App_FindNodeById(uint32_t screenId);
-static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated);
+static void App_ProcessScreenSwitch(uint32_t notifyValue);
 static void App_RegisterDefaultScreens(void);
+static void App_BuildFactoryDefaultList(void);
+static BaseType_t App_SwitchBySwipe(int direction);
+static AppScreenNode *App_FindKnownNodeByPointer(uint32_t value);
+static void App_SyncSwipeIndex(const AppScreenNode *pNode);
+static BaseType_t App_PostSwitchRequest(const AppScreenNode *pNode);
 
 /* GUI 局部刷新接口已迁移到 AppDisplay 抽象层，见 AppDisplay.h */
 
@@ -247,385 +300,6 @@ static void App_BuildCircularList(const uint32_t *pIds, uint32_t count)
 }
 
 /*===============================================================
- *  Flash 操作
- *
- *  地址范围: APP_FLASH_ADDR ~ APP_FLASH_ADDR + APP_FLASH_TOTAL_SIZE - 1
- *  扇区大小: 8192 bytes (STM32H5, sectors 0-11)
- *  编程粒度: 128-bit (16 bytes) quad-word
- *
- *  约束:
- *    - 目标地址必须 16 字节对齐（0x08040000 % 16 == 0，满足）
- *    - 源缓冲区必须 32 位对齐（临时栈缓冲区天然满足）
- *    - 扇区必须先擦除才能写入
- *    - 写入过程中 HAL 会短暂关中断，无需外部保护
- *===============================================================*/
-
-/* HAL Flash 句柄（通常在 main.c / systemclock.c 中定义） */
-extern FLASH_ProcessTypeDef FlashHandle;
-
-/* 写 Flash 期间防止重入 */
-static volatile uint8_t gFlashBusy = 0U;
-
-/* 临时缓冲区：16 字节对齐，满足 quad-word 编程要求 */
-static uint32_t gFlashTmpBuf[4] __attribute__((aligned(16)));
-
-static void App_WriteFlash(const AppScreenFlashData *pData, uint32_t dataSize)
-{
-    FLASH_EraseInitTypeDef eraseInit;
-    uint32_t sectorError = 0U;
-    uint32_t flashAddr = APP_FLASH_ADDR;
-    uint32_t index;
-
-    if ((pData == NULL) || (dataSize == 0U))
-    {
-        return;
-    }
-
-    if (gFlashBusy != 0U)
-    {
-        return;
-    }
-    gFlashBusy = 1U;
-
-    if (HAL_FLASH_Unlock() != HAL_OK)
-    {
-        gFlashBusy = 0U;
-        return;
-    }
-
-    eraseInit.TypeErase = FLASH_TYPEERASE_SECTORS;
-    eraseInit.Banks     = FLASH_BANK_1;
-    eraseInit.Sector    = FLASH_SECTOR_6;
-    eraseInit.NbSectors = 1U;
-
-    if (HAL_FLASHEx_Erase(&eraseInit, &sectorError) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        gFlashBusy = 0U;
-        return;
-    }
-
-    /*
-     * 每次写 16 字节（1 个 quad-word），循环递增 flashAddr。
-     * gFlashTmpBuf 是静态对齐缓冲区，HAL 会从它的地址读 4 个 uint32_t。
-     */
-    for (index = 0U; index < dataSize; index += 16U)
-    {
-        uint32_t chunk = dataSize - index;
-
-        if (chunk > 16U)
-        {
-            chunk = 16U;
-        }
-
-        /* 填充 quad-word：尾部用 0xFF（Flash 擦除后默认值） */
-        gFlashTmpBuf[0] = 0xFFFFFFFFU;
-        gFlashTmpBuf[1] = 0xFFFFFFFFU;
-        gFlashTmpBuf[2] = 0xFFFFFFFFU;
-        gFlashTmpBuf[3] = 0xFFFFFFFFU;
-        memcpy(gFlashTmpBuf, ((const uint8_t *)pData) + index, chunk);
-
-        /*
-         * HAL_FLASH_Program 的第三个参数是"源数据地址"（32 位对齐），
-         * HAL 内部会把 gFlashTmpBuf[0..3] 这 16 字节写入 flashAddr。
-         */
-        if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_QUADWORD,
-                              flashAddr + index,
-                              (uint32_t)gFlashTmpBuf) != HAL_OK)
-        {
-            break;
-        }
-    }
-
-    HAL_FLASH_Lock();
-    gFlashBusy = 0U;
-}
-
-static BaseType_t App_ReadFlash(AppScreenFlashData *pData, uint32_t bufSize)
-{
-    const uint8_t *pFlash = (const uint8_t *)APP_FLASH_ADDR;
-    uint32_t i;
-
-    if ((pData == NULL) || (bufSize < sizeof(AppScreenFlashData)))
-    {
-        return pdFAIL;
-    }
-
-    for (i = 0; i < bufSize; i++)
-    {
-        ((uint8_t *)pData)[i] = pFlash[i];
-    }
-
-    return pdPASS;
-}
-
-/*
- * 逐字节读取 Flash 中第 index 个 screenId（小端）。
- * screenIds 数组从结构体偏移 8 开始。
- */
-static uint32_t App_ReadFlashScreenId(const volatile uint8_t *pFlash, uint32_t index)
-{
-    const volatile uint8_t *p = pFlash + 8U + index * 4U;
-
-    return ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) |
-           ((uint32_t)p[1] << 8)  | ((uint32_t)p[0]);
-}
-
-/*
- * 校验 Flash 中的页面链表数据是否可用。
- *
- * 过去只看 magic + version + 数量范围，导致旧固件写入的 3 页数据
- * （FRAME/WINDOW/EDIT，EDIT 隐藏）在新固件里仍被当成有效，中文页
- * 因此永远不会被构进链表 —— 表现就是只能在前两个按钮页之间切换。
- *
- * 现在额外要求：
- *   1. 页面数量必须等于当前默认页面数；
- *   2. 每一个默认页面（含中文页）都必须在 Flash 数据中出现；
- * 任何一条不满足都判定为脏数据，回退到工厂默认链表。
- */
-static BaseType_t App_IsFlashDataValid(void)
-{
-    AppScreenFlashData data;
-    volatile const uint8_t *pFlash = (const uint8_t *)APP_FLASH_ADDR;
-    uint32_t i;
-    uint32_t j;
-    uint32_t id;
-    uint32_t foundMask = 0U;
-
-    data.magic   = ((uint32_t)pFlash[3] << 24) | ((uint32_t)pFlash[2] << 16) |
-                   ((uint32_t)pFlash[1] << 8)  | ((uint32_t)pFlash[0]);
-    data.version = ((uint16_t)pFlash[5] << 8) | ((uint16_t)pFlash[4]);
-    data.screenCount = ((uint16_t)pFlash[7] << 8) | ((uint16_t)pFlash[6]);
-
-    if (data.magic != APP_FLASH_MAGIC)
-    {
-        return pdFAIL;
-    }
-    if (data.version != APP_FLASH_VERSION)
-    {
-        return pdFAIL;
-    }
-    /* 数量必须与工厂默认一致，缺页的旧数据一律失效 */
-    if (data.screenCount != APP_SCREEN_COUNT_DEFAULT)
-    {
-        return pdFAIL;
-    }
-
-    /* 逐个核对：Flash 中出现的 ID 必须属于当前默认页面集合 */
-    for (i = 0U; i < data.screenCount; i++)
-    {
-        id = App_ReadFlashScreenId(pFlash, i);
-        for (j = 0U; j < APP_SCREEN_COUNT_DEFAULT; j++)
-        {
-            if (id == gFactoryScreens[j].screenId)
-            {
-                foundMask |= (1UL << j);
-                break;
-            }
-        }
-    }
-
-    /* 每一个默认页面都必须出现（foundMask 低位全为 1） */
-    if (foundMask != ((1UL << APP_SCREEN_COUNT_DEFAULT) - 1UL))
-    {
-        return pdFAIL;
-    }
-
-    return pdPASS;
-}
-
-/*===============================================================
- *  工厂数据写入
- *
- *  当 Flash 为空或数据损坏时，将工厂默认数据写入 Flash。
- *  注意：写入 Flash 只能在主任务启动前调用，或在中断外调用。
- *===============================================================*/
-static void App_WriteFactoryToFlash(void)
-{
-    uint32_t dataSize;
-    AppScreenFlashData *pData;
-
-    dataSize = sizeof(AppScreenFlashData) + 4 * (APP_SCREEN_COUNT_DEFAULT - 1);
-
-    /* 使用栈上临时缓冲区 */
-    pData = (AppScreenFlashData *)malloc(dataSize);
-    if (pData == NULL)
-    {
-        return;
-    }
-
-    pData->magic      = APP_FLASH_MAGIC;
-    pData->version    = APP_FLASH_VERSION;
-    pData->screenCount = APP_SCREEN_COUNT_DEFAULT;
-
-    for (uint32_t i = 0; i < APP_SCREEN_COUNT_DEFAULT; i++)
-    {
-        pData->screenIds[i] = gFactoryScreens[i].screenId;
-    }
-
-    App_WriteFlash(pData, dataSize);
-    free(pData);
-}
-
-/*===============================================================
- *  从 Flash 重建链表
- *
- *  启动时调用：尝试从 Flash 加载；若 Flash 无数据或校验失败，
- *  写入工厂默认值后再加载。
- *===============================================================*/
-static void App_BuildFromFlash(void)
-{
-    uint32_t dataSize;
-    AppScreenFlashData *pData;
-    uint32_t screenIds[APP_MAX_RUNTIME_NODES];
-    uint32_t count;
-
-    dataSize = sizeof(AppScreenFlashData) + 4U * (APP_SCREEN_COUNT_DEFAULT - 1U);
-
-    if (App_IsFlashDataValid() != pdPASS)
-    {
-        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
-
-        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
-        {
-            factoryIds[i] = gFactoryScreens[i].screenId;
-        }
-
-        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
-        App_ApplyFactoryScreenFlags();
-        return;
-    }
-
-    pData = (AppScreenFlashData *)malloc(dataSize);
-    if (pData == NULL)
-    {
-        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
-
-        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
-        {
-            factoryIds[i] = gFactoryScreens[i].screenId;
-        }
-
-        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
-        App_ApplyFactoryScreenFlags();
-        return;
-    }
-
-    if (App_ReadFlash(pData, dataSize) != pdPASS)
-    {
-        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
-
-        free(pData);
-        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
-        {
-            factoryIds[i] = gFactoryScreens[i].screenId;
-        }
-
-        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
-        App_ApplyFactoryScreenFlags();
-        return;
-    }
-
-    count = pData->screenCount;
-    if ((count == 0U) || (count > APP_MAX_RUNTIME_NODES))
-    {
-        uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
-
-        free(pData);
-        for (uint32_t i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
-        {
-            factoryIds[i] = gFactoryScreens[i].screenId;
-        }
-
-        App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
-        App_ApplyFactoryScreenFlags();
-        return;
-    }
-
-    for (uint32_t i = 0U; i < count; i++)
-    {
-        screenIds[i] = pData->screenIds[i];
-    }
-
-    free(pData);
-    App_BuildCircularList(screenIds, count);
-    App_ApplyFactoryScreenFlags();
-}
-
-/*===============================================================
- *  公共 API：保存当前链表到 Flash
- *
- *  调用时机：建议在页面切换完成后、且数据已稳定时调用。
- *  由于保存需要擦除扇区，调用频率不宜过高。
- *===============================================================*/
-void App_SaveCurrentToFlash(void)
-{
-    uint32_t count = 0;
-    uint32_t dataSize;
-    AppScreenFlashData *pData;
-    AppScreenNode *pNode;
-
-    if (gpScreenListHead == NULL)
-    {
-        return;
-    }
-
-    /* 统计节点数量 */
-    pNode = gpScreenListHead;
-    do
-    {
-        count++;
-        pNode = pNode->next;
-    } while (pNode != gpScreenListHead);
-
-    if (count == 0 || count > APP_MAX_RUNTIME_NODES)
-    {
-        return;
-    }
-
-    dataSize = sizeof(AppScreenFlashData) + 4 * (count - 1);
-    pData = (AppScreenFlashData *)malloc(dataSize);
-    if (pData == NULL)
-    {
-        return;
-    }
-
-    pData->magic      = APP_FLASH_MAGIC;
-    pData->version    = APP_FLASH_VERSION;
-    pData->screenCount = (uint16_t)count;
-
-    pNode = gpScreenListHead;
-    for (uint32_t i = 0; i < count; i++)
-    {
-        pData->screenIds[i] = pNode->screenId;
-        pNode = pNode->next;
-    }
-
-    App_WriteFlash(pData, dataSize);
-    free(pData);
-}
-
-uint32_t App_GetRegisteredCount(void)
-{
-    uint32_t count = 0;
-    AppScreenNode *pNode;
-
-    if (gpScreenListHead == NULL)
-    {
-        return 0;
-    }
-
-    pNode = gpScreenListHead;
-    do
-    {
-        count++;
-        pNode = pNode->next;
-    } while (pNode != gpScreenListHead);
-
-    return count;
-}
-
-/*===============================================================
  *  页面注册（供启动时注册 Frame/Window 节点使用）
  *===============================================================*/
 BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppDisplayCreateFunc create)
@@ -680,42 +354,16 @@ static AppScreenNode *App_FindNodeById(uint32_t screenId)
     return NULL;
 }
 
+
 /*
- * 运行时保险：确认所有默认页面（尤其新增的中文页）都在链表中且可见。
- * 只要有一个缺失或被隐藏，就用工厂默认数据强制重建整条链。
- *
- * 这样即使 Flash 里残留了旧版本的页面顺序数据，或未来新增页面时漏改
- * 持久化数据，也不会出现"某个页面永远滑不到"的问题。
+ * 无条件按工厂默认数据构建 4 页循环链，不依赖 Flash 持久化内容。
+ * 工厂默认数据是编译期常量，构链结果确定：
+ *   FRAME -> WINDOW -> CHINESE -> EDIT(隐藏) -> 回到 FRAME
  */
-static void App_EnsureDefaultScreensVisible(void)
+static void App_BuildFactoryDefaultList(void)
 {
     uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
     uint32_t i;
-    BaseType_t needRebuild = pdFALSE;
-
-    for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
-    {
-        AppScreenNode *pNode = App_FindNodeById(gFactoryScreens[i].screenId);
-
-        /* 节点必须存在且有创建函数 */
-        if ((pNode == NULL) || (pNode->create == NULL))
-        {
-            needRebuild = pdTRUE;
-            break;
-        }
-        /* 设计上可见的页面（如中文页）必须真的可见；EDIT 这类
-         * 设计上隐藏的页面不检查可见性，只要求节点存在即可。 */
-        if ((gFactoryScreens[i].isHidden == 0U) && (pNode->isHidden != 0U))
-        {
-            needRebuild = pdTRUE;
-            break;
-        }
-    }
-
-    if (needRebuild != pdTRUE)
-    {
-        return;
-    }
 
     for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
     {
@@ -725,92 +373,116 @@ static void App_EnsureDefaultScreensVisible(void)
     App_ApplyFactoryScreenFlags();
 }
 
-static BaseType_t App_FindVisibleNeighbor(const AppScreenNode *pStart, int direction, AppScreenNode **ppNode)
-{
-    AppScreenNode *pNode;
 
-    if ((pStart == NULL) || (ppNode == NULL))
+/*
+ * 校验通知值是否是某个合法节点指针。
+ * 旧通知值（1/2 这类小整数 ID）与野指针都会被排除，不会解引用。
+ */
+static AppScreenNode *App_FindKnownNodeByPointer(uint32_t value)
+{
+    uint32_t i;
+
+    if (value < (uint32_t)APP_SCREEN_COUNT_DEFAULT)
+    {
+        return NULL;
+    }
+    for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+    {
+        if ((uint32_t)(uintptr_t)gKnownScreenNodes[i] == value)
+        {
+            return gKnownScreenNodes[i];
+        }
+    }
+    return NULL;
+}
+
+/* 把滑动游标同步到指定节点，保证随后左右滑从该页接续 */
+static void App_SyncSwipeIndex(const AppScreenNode *pNode)
+{
+    uint32_t i;
+
+    for (i = 0U; i < APP_SWIPE_SCREEN_COUNT; i++)
+    {
+        if (gSwipeNodeOrder[i] == pNode)
+        {
+            s_swipeIndex = i;
+            return;
+        }
+    }
+    /* 节点不在滑动序列（如 EDIT 编辑页）：下次左滑从序列首项之后接续 */
+    s_swipeIndex = 0U;
+}
+
+/*
+ * 投递一次切页请求（目标节点指针）。
+ * 队列满时丢弃最旧一条再投递，保证"最新一次滑动"一定生效，
+ * 也不会像单槽任务通知那样把整段连滑合并成一次切页。
+ */
+static BaseType_t App_PostSwitchRequest(const AppScreenNode *pNode)
+{
+    uint32_t target;
+
+    if ((pNode == NULL) || (gSwitchQueueHandle == NULL))
     {
         return pdFAIL;
     }
 
-    pNode = (direction >= 0) ? pStart->next : pStart->prev;
-    while ((pNode != NULL) && (pNode != pStart))
+    target = (uint32_t)(uintptr_t)pNode;
+    if (xQueueSend(gSwitchQueueHandle, &target, 0U) != pdPASS)
     {
-        if (pNode->isHidden == 0U)
+        uint32_t dropped;
+        if (xQueueReceive(gSwitchQueueHandle, &dropped, 0U) == pdPASS)
         {
-            *ppNode = pNode;
-            return pdPASS;
+            (void)xQueueSend(gSwitchQueueHandle, &target, 0U);
         }
-        pNode = (direction >= 0) ? pNode->next : pNode->prev;
     }
+    return pdPASS;
+}
+
+/*
+ * 按显式滑动顺序表切换：direction >= 0 为左滑（下一项），< 0 为右滑（上一项）。
+ *
+ * 用独立的 s_swipeIndex 游标推进位置，直接取 gSwipeNodeOrder[] 里的目标节点；
+ * 不读取 gpCurrentScreen 反推位置，不经过 screenId / ID 索引 / 循环链表。
+ * 通知值直接携带目标节点指针，LCD 任务据此创建页面。
+ */
+static BaseType_t App_SwitchBySwipe(int direction)
+{
+    AppScreenNode *pTarget;
 
     /*
-     * 如果整条链上只有当前页面可见，则保持在当前页面。
-     * 当前页面即便被隐藏，也不会在这里强行切换到空节点。
+     * 本函数现在由手势回调（触摸任务上下文）直接调用，因此只做两件事：
+     * 推进游标、把目标节点指针投递到切页队列。
+     * 不再读写 gpCurrentScreen（那是 LCD 任务的职责），也不再调用
+     * App_BuildFactoryDefaultList() 重建链表（节点均为静态注册，启动后
+     * create 必然有效），保证跨任务调用安全。
      */
-    if (pStart->isHidden == 0U)
+    if (direction >= 0)
     {
-        *ppNode = (AppScreenNode *)pStart;
-        return pdPASS;
+        s_swipeIndex = (s_swipeIndex + 1U) % APP_SWIPE_SCREEN_COUNT;
+    }
+    else
+    {
+        s_swipeIndex = (s_swipeIndex + APP_SWIPE_SCREEN_COUNT - 1U)
+                       % APP_SWIPE_SCREEN_COUNT;
     }
 
-    return pdFAIL;
+    pTarget = gSwipeNodeOrder[s_swipeIndex];
+    if ((pTarget == NULL) || (pTarget->create == NULL))
+    {
+        return pdFAIL;
+    }
+
+    return App_PostSwitchRequest(pTarget);
 }
 
-BaseType_t App_SwitchToScreenById(uint32_t screenId)
-{
-    AppScreenNode *pNode = App_FindNodeById(screenId);
-
-    if (pNode == NULL)
-    {
-        return pdFAIL;
-    }
-
-    gpCurrentScreen = pNode;
-    return xTaskNotify(LCD_Task_Handler, screenId, eSetValueWithOverwrite);
-}
-
-BaseType_t App_SwitchToNextScreen(void)
-{
-    AppScreenNode *pNode;
-
-    if ((gpCurrentScreen == NULL) || (gpCurrentScreen->next == NULL))
-    {
-        return pdFAIL;
-    }
-
-    if (App_FindVisibleNeighbor(gpCurrentScreen, 1, &pNode) != pdPASS)
-    {
-        return pdFAIL;
-    }
-
-    return App_SwitchToScreenById(pNode->screenId);
-}
-
-BaseType_t App_SwitchToPrevScreen(void)
-{
-    AppScreenNode *pNode;
-
-    if ((gpCurrentScreen == NULL) || (gpCurrentScreen->prev == NULL))
-    {
-        return pdFAIL;
-    }
-
-    if (App_FindVisibleNeighbor(gpCurrentScreen, -1, &pNode) != pdPASS)
-    {
-        return pdFAIL;
-    }
-
-    return App_SwitchToScreenById(pNode->screenId);
-}
 
 /*===============================================================
  *  默认页面注册
  *
- *  将 Frame 和 Window 两个静态节点注册到链表。
+ *  将四个静态页面节点注册到链表。
  *  注意：这里不构建循环，仅注册节点；
- *  循环由 App_BuildFromFlash() 根据 Flash 数据构建。
+ *  循环由 App_BuildFactoryDefaultList() 按工厂默认数据构建。
  *===============================================================*/
 static void App_RegisterDefaultScreens(void)
 {
@@ -835,36 +507,51 @@ static void App_RegisterDefaultScreens(void)
 /*===============================================================
  *  页面切换统一处理
  *===============================================================*/
-static void App_ProcessScreenSwitch(uint32_t notifyValue, int *pGuiUpdated)
+static void App_ProcessScreenSwitch(uint32_t notifyValue)
 {
     AppScreenNode *pTargetScreen;
-    uint32_t targetScreenId = notifyValue;
 
-    /* 兼容旧的通知值 */
-    if (notifyValue == LCD_NOTIFY_SWITCH_TO_FRAME)
-    {
-        targetScreenId = APP_SCREEN_ID_FRAME;
-    }
-    else if (notifyValue == LCD_NOTIFY_SWITCH_TO_WINDOW)
-    {
-        targetScreenId = APP_SCREEN_ID_WINDOW;
-    }
+    /*
+     * 主路径：通知值就是目标节点指针。
+     * 用合法节点集合校验，绝不解引用野指针，也完全不经过 screenId / ID 索引。
+     */
+    pTargetScreen = App_FindKnownNodeByPointer(notifyValue);
 
-    pTargetScreen = App_FindNodeById(targetScreenId);
-    if (pTargetScreen == NULL)
+
+    /* 最后兜底：用切换方已设好的 gpCurrentScreen */
+    if ((pTargetScreen == NULL) || (pTargetScreen->create == NULL))
+    {
+        pTargetScreen = gpCurrentScreen;
+    }
+    if ((pTargetScreen == NULL) || (pTargetScreen->create == NULL))
     {
         return;
     }
 
+    /* 游标只由手势回调（App_SwitchBySwipe）推进，此处不回写，
+     * 保证跨任务共享状态单一写者。 */
     gpCurrentScreen = pTargetScreen;
 
     AppDisplay_DeleteWindow(hPublicScreen);
     hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
-    (void)AppDisplay_Process(pGuiUpdated);
+    (void)AppDisplay_Process(NULL);
 
     hPublicScreen = gpCurrentScreen->create();
     AppDisplay_InvalidateWindow(hPublicScreen);
-    (void)AppDisplay_Process(pGuiUpdated);
+    (void)AppDisplay_Process(NULL);
+
+    /*
+     * 切页是整屏变更，绘制完成后由本函数直接提交帧，不再把刷新时机
+     * 外泄给主循环的 guiUpdated 推断标志。
+     *
+     * 本项目用自定义 LIN 类驱动（GUIDRV_ST7789_API）：GUI_Exec() 只把
+     * 窗口画进 RAM 显存 s_frameBuffer，不碰 SPI；emWin 的标准帧提交通道
+     * （LCD_X_SHOWBUFFER / GUI_MULTIBUF / GUI_X_ExecIdle）都未启用，
+     * 所以"显存 -> 屏幕"这一步必须由应用层显式完成。
+     * GUI_Exec() 的返回值只表示"本轮执行过 WM 任务"，并非显存脏标记，
+     * 不能用来推断切页后该不该刷屏。
+     */
+    AppDisplay_Flush();
 }
 
 /*===============================================================
@@ -874,6 +561,9 @@ void app_start(void)
 {
     AppInputQueueHandle = xQueueCreate(16, sizeof(AppDisplayEvent));
     configASSERT(AppInputQueueHandle != NULL);
+
+    gSwitchQueueHandle = xQueueCreate(APP_SWITCH_QUEUE_LENGTH, sizeof(uint32_t));
+    configASSERT(gSwitchQueueHandle != NULL);
 
     xTaskCreate(LCD_task,          "LCD_Task",   LCD_TASK_STACK_SIZE,
                 NULL, LCD_TASK_PRIORITY,   &LCD_Task_Handler);
@@ -910,12 +600,21 @@ void LCD_task(void *pvParameters)
     /* 1. 先注册 Frame/Window 两个已知节点 */
     App_RegisterDefaultScreens();
 
-    /* 2. 从 Flash 重建循环链表（包含节点注册 + 循环链接） */
-    App_BuildFromFlash();
+    /* 2. 无条件按工厂默认构建 4 页循环链（不再读 Flash 持久化数据） */
+    App_BuildFactoryDefaultList();
 
-    /* 2b. 保险：确保新增的中文页等默认页面一定在链表中且可见，
-     *     否则用工厂默认重建。防止旧 Flash 数据导致页面滑不到。 */
-    App_EnsureDefaultScreensVisible();
+
+    /* 2c. 启动首屏直接显示中文文字页：上电即可确认该页能正常绘制。
+     *     之后左右滑仍在 FRAME / WINDOW / CHINESE 之间循环（EDIT 隐藏跳过）。 */
+    {
+        AppScreenNode *pStartup = App_FindNodeById(APP_SCREEN_ID_CHINESE);
+        if (pStartup != NULL)
+        {
+            gpCurrentScreen = pStartup;
+            /* 首屏是文字页，游标必须同步到它，否则第一次滑动会从 1/2 起步 */
+            App_SyncSwipeIndex(pStartup);
+        }
+    }
 
     /* 3. 显示第一个页面 */
     if (gpCurrentScreen != NULL)
@@ -931,9 +630,11 @@ void LCD_task(void *pvParameters)
     {
         int guiUpdated = 0;
 
-        if (xTaskNotifyWait(0, 0xFFFFFFFF, &notifyValue, 0) == pdTRUE)
+        /* 逐条处理本轮所有切页请求：每滑一次就切一页，不合并、不覆盖。
+         * 单槽任务通知会让连续滑动的中间几次静默丢失。 */
+        while (xQueueReceive(gSwitchQueueHandle, &notifyValue, 0U) == pdTRUE)
         {
-            App_ProcessScreenSwitch(notifyValue, &guiUpdated);
+            App_ProcessScreenSwitch(notifyValue);
         }
 
         queueResult = xQueueReceive(AppInputQueueHandle, &guiMsg, pdMS_TO_TICKS(2));
@@ -1014,6 +715,17 @@ void Touch_task(void *pvParameters)
 static void OnGestureDetected(GestureType type, int x, int y)
 {
     AppDisplayEvent outMsg;
+
+    /*
+     * 左右滑在手势产生处直接推进游标并投递切页请求，不经过
+     * "输入队列 -> AppDisplay_SendKeyEvent -> 页面窗口回调"的转发链路，
+     * 减少中间环节；短按/长按/上下滑仍走输入队列交页面回调处理按钮计数。
+     */
+    if ((type == GESTURE_SWIPE_LEFT) || (type == GESTURE_SWIPE_RIGHT))
+    {
+        (void)App_SwitchBySwipe((type == GESTURE_SWIPE_LEFT) ? 1 : -1);
+        return;
+    }
 
     outMsg.event_status = 1;
     outMsg.type = APP_DISPLAY_EVENT_KEY;

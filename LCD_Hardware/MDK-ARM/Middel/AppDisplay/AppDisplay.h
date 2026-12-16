@@ -53,11 +53,20 @@ typedef AppDisplayEventType EventType;
  */
 #define APP_DISPLAY_KEY_MESSAGE_ID  0x0500U
 
-/* 页面 ID：页面管理器与应用显示层共用 */
+/*===============================================================
+ * 页面 ID：页面管理器与应用显示层共用。
+ *
+ * 1/2/3 是左右滑动序列中的三个可见界面（与界面顺序编号一致）：
+ *   1 = FRAME   图片页1
+ *   2 = WINDOW  图片页2
+ *   3 = CHINESE 文字/中文页（FontStore XBF 字库）
+ * EDIT 编辑页设计上隐藏、不参与左右滑，排在最后用 4。
+ * 新增页面需同步更新 gFactoryScreens[] 与左右滑的两张顺序表。
+ *===============================================================*/
 #define APP_SCREEN_ID_FRAME      1U
 #define APP_SCREEN_ID_WINDOW     2U
-#define APP_SCREEN_ID_EDIT       3U
-#define APP_SCREEN_ID_CHINESE    4U   /* 中文显示页（FontStore XBF 字库） */
+#define APP_SCREEN_ID_CHINESE    3U
+#define APP_SCREEN_ID_EDIT       4U
 #define APP_SCREEN_COUNT_DEFAULT 4
 
 /*===============================================================

@@ -263,15 +263,10 @@ static void _cbDialog(WM_MESSAGE *pMsg)
             }
             break;
 
-        case GESTURE_SWIPE_LEFT: // 左滑
-            //printf("左滑\n");
-            App_SwitchToNextScreen();
-            goto ret;
-
-
+        case GESTURE_SWIPE_LEFT:  // 左滑
         case GESTURE_SWIPE_RIGHT: // 右滑
-                                  // printf("右滑\n");
-            App_SwitchToPrevScreen();
+            /* 左右滑由手势回调 OnGestureDetected 直接推进游标并投递切页请求，
+             * 不再经窗口消息转发；这里若再次调用会重复推进游标。 */
             goto ret;
 
         case GESTURE_SWIPE_UP: // 上滑

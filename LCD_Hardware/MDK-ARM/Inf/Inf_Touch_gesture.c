@@ -9,8 +9,16 @@
  *********************************************************************/
 #define LONG_PRESS_MIN_MS     800    // 长按最小持续时间(ms)，按住阶段实时触发
 #define SWIPE_MIN_DISTANCE    30     // 滑动最小距离(像素)，小于则认为是点击
-#define DIRECTION_THRESHOLD   2   // 方向判断阈值，X/Y绝对值比大于此值认为是横向滑动
 #define MIN_VALID_PRESS_MS    30    // 有效点击最短按住时长(ms)，滤除抬起帧抖动产生的虚假短按
+
+/*
+ * 方向判定采用"主导轴"原则：|dx| >= |dy| 判左右滑，否则判上下滑。
+ *
+ * 旧实现要求 |dx| > |dy| * DIRECTION_THRESHOLD(=2)，否则落入
+ * "斜向滑动：不触发任何手势"分支，手势被静默丢弃。手指左右滑时几乎必然
+ * 带一点纵向抖动，一旦 |dx| <= 2|dy|，用户明明滑完了，队列里却什么都没有，
+ * 表现就是"好几下左右滑动无响应、然后突然切一次"。
+ */
 
 /*********************************************************************
  *
@@ -133,8 +141,8 @@ void Gesture_Update(bool pressed, int x, int y)
         // 情况2：移动距离大于阈值，判断为滑动
        // float ratio = (float)abs_delta_x / (float)abs_delta_y;
 
-        // 横向滑动（左右滑）
-        if (abs_delta_x > abs_delta_y*DIRECTION_THRESHOLD) {
+        // 主导轴判定：不再有"斜向滑动丢弃手势"的分支，任何滑动都会产生一个手势
+        if (abs_delta_x >= abs_delta_y) {
             if (delta_x < 0) {
                 // 向左滑动：X坐标减小
                 if (g_gesture_state.callback != NULL) {
@@ -142,13 +150,12 @@ void Gesture_Update(bool pressed, int x, int y)
                 }
             } else {
                 // 向右滑动：X坐标增大
-                 if (g_gesture_state.callback != NULL) {
+                if (g_gesture_state.callback != NULL) {
                     g_gesture_state.callback(GESTURE_SWIPE_RIGHT, g_gesture_state.start_x, g_gesture_state.start_y);
                 }
             }
         }
-        // 纵向滑动（上下滑）
-        else if (abs_delta_y >abs_delta_x*DIRECTION_THRESHOLD) {
+        else {
             if (delta_y < 0) {
                 // 向上滑动：Y坐标减小（屏幕坐标系原点在左上角）
                 if (g_gesture_state.callback != NULL) {
@@ -160,10 +167,6 @@ void Gesture_Update(bool pressed, int x, int y)
                     g_gesture_state.callback(GESTURE_SWIPE_DOWN, g_gesture_state.start_x, g_gesture_state.start_y);
                 }
             }
-        }
-        // 斜向滑动：不触发任何手势
-        else {
-            // 可以在这里添加斜向滑动的处理
         }
 
         return;

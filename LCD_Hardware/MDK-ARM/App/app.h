@@ -39,27 +39,7 @@ typedef struct
     uint8_t isHidden;
 } AppScreenFactoryItem;
 
-/*------------------------------ Flash 布局 ------------------------------*/
-
-#define APP_FLASH_MAGIC          0xA5C33E7BU
-/* v1.1: 新增中文显示页
- * v1.2: 强化页面数据校验（旧固件曾把 3 页链表写入 Flash，导致本版本
- *       仍把它当成有效数据，中文页无法进入链表）。升级版本号强制失效。 */
-#define APP_FLASH_VERSION        0x0102U
-
 /* 页面 ID 与默认数量由 AppDisplay.h 统一定义 */
-
-typedef struct
-{
-    uint32_t magic;
-    uint16_t version;
-    uint16_t screenCount;
-    uint32_t screenIds[1]; /* 至少存 1 个，后续以实际 screenCount 为准 */
-} AppScreenFlashData;
-
-#define APP_FLASH_ADDR           0x08040000UL
-#define APP_FLASH_TOTAL_SIZE     0x00040000UL
-#define APP_FLASH_DATA_SIZE      (sizeof(AppScreenFlashData) + 4 * (APP_SCREEN_COUNT_DEFAULT - 1))
 
 extern const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT];
 
@@ -67,20 +47,12 @@ extern const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT];
 
 void app_start(void);
 
-/* 页面注册与切换（供页面回调使用） */
+/* 页面注册 */
 BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppDisplayCreateFunc create);
-BaseType_t App_SwitchToScreenById(uint32_t screenId);
-BaseType_t App_SwitchToNextScreen(void);
-BaseType_t App_SwitchToPrevScreen(void);
 
-/* 运行时链表操作 */
-uint32_t App_GetRegisteredCount(void);
-void App_SaveCurrentToFlash(void);
 
 /* 外部引用（由链接器提供） */
 extern TaskHandle_t LCD_Task_Handler;
 
-#define LCD_NOTIFY_SWITCH_TO_FRAME   1U
-#define LCD_NOTIFY_SWITCH_TO_WINDOW  2U
 
 #endif /* __APP_H__ */

@@ -79,5 +79,11 @@ int FontStore_GUI_Init(void)
 
 void *FontStore_GUI_GetFont(void)
 {
-    return (void *)&s_xbfFont;
+    /*
+     * FontStore_GUI_Init() 失败时 s_xbfFont 仍是全零结构体，
+     * 若直接返回给 TEXT_SetFont()，emWin 绘制时会拿到无效的
+     * 字体分发函数，轻则空白、重则 HardFault。
+     * 只有字体真正创建成功才暴露句柄，页面据此降级为系统 ASCII 字体。
+     */
+    return s_fontCreated ? (void *)&s_xbfFont : NULL;
 }
