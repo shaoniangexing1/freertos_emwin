@@ -61,6 +61,11 @@ static AppDisplayHandle AppDisplay_EMWIN_CreateEditScreen(void)
     return (AppDisplayHandle)EditModule_Create();
 }
 
+static AppDisplayHandle AppDisplay_EMWIN_CreateChineseScreen(void)
+{
+    return (AppDisplayHandle)emwin_CreateChineseDisplay();
+}
+
 /*===============================================================
  *  生命周期接口
  *===============================================================*/
@@ -92,6 +97,8 @@ AppDisplayCreateFunc AppDisplay_GetScreenCreateFunc(uint32_t screenId)
         return AppDisplay_EMWIN_CreateWindowScreen;
     case APP_SCREEN_ID_EDIT:
         return AppDisplay_EMWIN_CreateEditScreen;
+    case APP_SCREEN_ID_CHINESE:
+        return AppDisplay_EMWIN_CreateChineseScreen;
     default:
         return NULL;
     }

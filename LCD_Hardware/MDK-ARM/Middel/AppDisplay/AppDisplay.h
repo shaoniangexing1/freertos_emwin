@@ -57,7 +57,8 @@ typedef AppDisplayEventType EventType;
 #define APP_SCREEN_ID_FRAME      1U
 #define APP_SCREEN_ID_WINDOW     2U
 #define APP_SCREEN_ID_EDIT       3U
-#define APP_SCREEN_COUNT_DEFAULT 3
+#define APP_SCREEN_ID_CHINESE    4U   /* 中文显示页（FontStore XBF 字库） */
+#define APP_SCREEN_COUNT_DEFAULT 4
 
 /*===============================================================
  *  应用显示框架生命周期

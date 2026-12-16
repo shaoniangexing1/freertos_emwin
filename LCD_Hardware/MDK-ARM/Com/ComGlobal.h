@@ -58,6 +58,7 @@ WM_HWIN EditModule_Create(void);
 void Emwin_Show_Image(char* File_src,ImageType type,U8 x,U8 y);
 WM_HWIN emwin_CreateFramewin_Button(void);
 WM_HWIN emwin_CreateWindow_Button(void);
+WM_HWIN emwin_CreateChineseDisplay(void);
 
 void set_fatherwin(void);
 

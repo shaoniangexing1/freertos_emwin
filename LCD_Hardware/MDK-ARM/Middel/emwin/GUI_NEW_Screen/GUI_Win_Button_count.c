@@ -44,6 +44,20 @@
 #define ID_IMAGE_0        (GUI_ID_USER + 0x0A)
 
 #define ID_IMAGE_0_IMAGE_0 0x00
+
+/*
+ * 按钮命中区域（含粗手指落点容差）。
+ * 手势层短按回调带回的是"按下瞬间"的坐标，落点稍偏就会漏判，
+ * 因此命中范围比控件实际尺寸再向外扩一圈；两按钮之间保留 2px
+ * 死区，避免一次触摸同时落到两个按钮上。
+ */
+#define BTN_HIT_Y0       172
+#define BTN_HIT_Y1       239
+#define BTN1_HIT_X0      2
+#define BTN1_HIT_X1      119
+#define BTN2_HIT_X0      121
+#define BTN2_HIT_X1      239
+
 static uint8_t but_value1 = 0;
 static uint8_t but_value2 = 0;
 
@@ -84,8 +98,8 @@ static const U8 _acImage_0[463] = {
 */
 static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] = {
   { WINDOW_CreateIndirect, "Window", ID_WINDOW_0, 0, 0, 240, 240, 0, 0x0, 0 },
-  { BUTTON_CreateIndirect, "Button1", ID_BUTTON_0, 5, 190, 112, 45, 0, 0x0, 0 },
-  { BUTTON_CreateIndirect, "Button", ID_BUTTON_1, 123, 190, 113, 45, 0, 0x0, 0 },
+  { BUTTON_CreateIndirect, "Button1", ID_BUTTON_0, 5, 180, 112, 55, 0, 0x0, 0 },
+  { BUTTON_CreateIndirect, "Button", ID_BUTTON_1, 123, 180, 112, 55, 0, 0x0, 0 },
   { TEXT_CreateIndirect, "win_button", ID_TEXT_0, 5, 3, 230, 32, 0, 0x64, 0 },
   { PROGBAR_CreateIndirect, "count1_bar", ID_PROGBAR_0, 5, 35, 20, 150, 1, 0x0, 0 },
   { PROGBAR_CreateIndirect, "count2_bar", ID_PROGBAR_1, 215, 35, 20, 150, 1, 0x0, 0 },
@@ -215,9 +229,9 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
         {
         case GESTURE_SHORT_PRESS: // 短按
                                   // printf("短按\n");
-            if (gesture_y >= 190 && gesture_y <= 235)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 5 && gesture_x <= 117)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                     if (++but_value1 > 100)
                     {
@@ -225,7 +239,7 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
                     }
                     break;
                 }
-                if (gesture_x >= 123 && gesture_x <= 236)
+                if (gesture_x >= BTN2_HIT_X0 && gesture_x <= BTN2_HIT_X1)
                 {
                     if (++but_value2 > 100)
                     {
@@ -237,9 +251,9 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 
         case GESTURE_LONG_PRESS: // 长按
                                  // printf("长按\n");
-             if (gesture_y >= 190 && gesture_y <= 235)
+             if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 5 && gesture_x <= 117)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                   but_value1+=10;
                     if (but_value1 > 100)
@@ -248,7 +262,7 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
                     }
                     break;
                 }
-                if (gesture_x >= 123 && gesture_x <= 236)
+                if (gesture_x >= BTN2_HIT_X0 && gesture_x <= BTN2_HIT_X1)
                 {
                   but_value2+=10;
                     if (but_value2 > 100)
@@ -272,9 +286,9 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 
         case GESTURE_SWIPE_UP: // 上滑
                                // printf("上滑\n");
-                               if (gesture_y >= 190 && gesture_y <= 235)
+                               if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 5 && gesture_x <= 117)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                   but_value1+=5;
                     if (but_value1 > 100)
@@ -290,9 +304,9 @@ static void _cbDialog(WM_MESSAGE * pMsg) {
 
         case GESTURE_SWIPE_DOWN: // 下滑
                                  // printf("下滑\n");
-            if (gesture_y >= 190 && gesture_y <= 235)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 5 && gesture_x <= 117)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                   but_value2+=5;
                     if (but_value2 > 100)

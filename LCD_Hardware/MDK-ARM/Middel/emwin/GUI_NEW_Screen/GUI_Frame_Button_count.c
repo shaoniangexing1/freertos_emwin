@@ -45,6 +45,19 @@
 
 #define ID_IMAGE_0_IMAGE_0 0x00
 
+/*
+ * 按钮命中区域（含粗手指落点容差）。
+ * 手势层短按回调带回的是"按下瞬间"的坐标，落点稍偏就会漏判，
+ * 因此命中范围比控件实际尺寸再向外扩一圈；两按钮之间保留 8px
+ * 死区，避免一次触摸同时落到两个按钮上。
+ */
+#define BTN_HIT_Y0       162
+#define BTN_HIT_Y1       232
+#define BTN1_HIT_X0      4
+#define BTN1_HIT_X1      116
+#define BTN2_HIT_X0      124
+#define BTN2_HIT_X1      236
+
 static uint8_t but_value1 = 0;
 static uint8_t but_value2 = 0;
 // USER START (Optionally insert additional defines)
@@ -70,8 +83,8 @@ static uint8_t but_value2 = 0;
  */
 static const GUI_WIDGET_CREATE_INFO _aDialogCreate[] = {
     {FRAMEWIN_CreateIndirect, "Framewin", ID_FRAMEWIN_0, 0, 0, 240, 240, 0, 0x64, 0},
-    {BUTTON_CreateIndirect, "Button1", ID_BUTTON_0, 15, 175, 80, 30, 0, 0x0, 0},
-    {BUTTON_CreateIndirect, "Button2", ID_BUTTON_1, 120, 175, 80, 30, 0, 0x0, 0},
+    {BUTTON_CreateIndirect, "Button1", ID_BUTTON_0, 10, 168, 100, 47, 0, 0x0, 0},
+    {BUTTON_CreateIndirect, "Button2", ID_BUTTON_1, 130, 168, 100, 47, 0, 0x0, 0},
     {TEXT_CreateIndirect, "text_tittle", ID_TEXT_0, 0, 2, 240, 26, 0, 0x64, 0},
     {TEXT_CreateIndirect, "count1value", ID_TEXT_1, 100, 45, 100, 20, 0, 0x64, 0},
     {TEXT_CreateIndirect, "count2value", ID_TEXT_2, 100, 80, 100, 20, 0, 0x64, 0},
@@ -210,9 +223,9 @@ static void _cbDialog(WM_MESSAGE *pMsg)
         {
         case GESTURE_SHORT_PRESS: // 短按
                                   // printf("短按\n");
-            if (gesture_y >= 175 && gesture_y <= 230)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 15 && gesture_x <= 95)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                     if (++but_value1 > 100)
                     {
@@ -220,7 +233,7 @@ static void _cbDialog(WM_MESSAGE *pMsg)
                     }
                     break;
                 }
-                if (gesture_x >= 120 && gesture_x <= 200)
+                if (gesture_x >= BTN2_HIT_X0 && gesture_x <= BTN2_HIT_X1)
                 {
                     if (++but_value2 > 100)
                     {
@@ -232,16 +245,16 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_LONG_PRESS: // 长按
                                  // printf("长按\n");
-            if (gesture_y >= 175 && gesture_y <= 230)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 15 && gesture_x <= 95)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                     but_value1 += 10;
                     if (but_value1 > 100)
                         but_value1 = 0;
                     break;
                 }
-                if (gesture_x >= 120 && gesture_x <= 200)
+                if (gesture_x >= BTN2_HIT_X0 && gesture_x <= BTN2_HIT_X1)
                 {
                     but_value2 += 10;
                     if (++but_value2 > 100)
@@ -263,9 +276,9 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_SWIPE_UP: // 上滑
                                // printf("上滑\n");
-            if (gesture_y >= 175 && gesture_y <= 230)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 120 && gesture_x <= 200)
+                if (gesture_x >= BTN2_HIT_X0 && gesture_x <= BTN2_HIT_X1)
                 {
                     but_value2 += 5;
                     if (++but_value2 > 100)
@@ -276,9 +289,9 @@ static void _cbDialog(WM_MESSAGE *pMsg)
 
         case GESTURE_SWIPE_DOWN: // 下滑
                                  // printf("下滑\n");
-            if (gesture_y >= 175 && gesture_y <= 230)
+            if (gesture_y >= BTN_HIT_Y0 && gesture_y <= BTN_HIT_Y1)
             {
-                if (gesture_x >= 15 && gesture_x <= 95)
+                if (gesture_x >= BTN1_HIT_X0 && gesture_x <= BTN1_HIT_X1)
                 {
                     but_value1 -= 10;
                     if (but_value1 > 100)

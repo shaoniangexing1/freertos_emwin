@@ -22,4 +22,13 @@
 #error "APP_DISPLAY_SELECT is invalid"
 #endif
 
+/*
+ * 外部字库（FontStore / W25Q128）开关。
+ * 1 = GUI 初始化后创建 XBF 字库并按需写入 W25Q128；
+ * 0 = 不初始化外部字库（不使用中文 XBF 时设 0 可省去 OCTOSPI 初始化）。
+ */
+#ifndef APP_FONT_STORE_ENABLE
+#define APP_FONT_STORE_ENABLE 1
+#endif
+
 #endif /* APPDISPLAY_CONFIG_H */

@@ -1,6 +1,10 @@
 #include "app.h"
 #include "stdlib.h"
 #include "string.h"
+#include "AppDisplay_Config.h"
+#if (APP_FONT_STORE_ENABLE)
+#include "FontStore_GUI.h"
+#endif
 
 /*===============================================================
  *  任务声明
@@ -44,14 +48,16 @@ static uint8_t gNodeUsedBitmap = 0;
 static AppScreenNode gFrameScreenNode;
 static AppScreenNode gWindowScreenNode;
 static AppScreenNode gEditScreenNode;
+static AppScreenNode gChineseScreenNode;
 
 /*===============================================================
  *  工厂默认数据（决定默认顺序与默认隐藏状态）
  *===============================================================*/
 const AppScreenFactoryItem gFactoryScreens[APP_SCREEN_COUNT_DEFAULT] = {
-    { APP_SCREEN_ID_FRAME,  0U },
-    { APP_SCREEN_ID_WINDOW, 0U },
-    { APP_SCREEN_ID_EDIT,   1U },
+    { APP_SCREEN_ID_FRAME,   0U },
+    { APP_SCREEN_ID_WINDOW,  0U },
+    { APP_SCREEN_ID_EDIT,    1U },  /* 编辑页保留但不参与常规翻页 */
+    { APP_SCREEN_ID_CHINESE, 0U },  /* 中文显示页 */
 };
 
 /*===============================================================
@@ -201,6 +207,10 @@ static void App_BuildCircularList(const uint32_t *pIds, uint32_t count)
         {
             pNode = &gEditScreenNode;
         }
+        else if (pIds[i] == APP_SCREEN_ID_CHINESE)
+        {
+            pNode = &gChineseScreenNode;
+        }
         else
         {
             continue;
@@ -349,10 +359,38 @@ static BaseType_t App_ReadFlash(AppScreenFlashData *pData, uint32_t bufSize)
     return pdPASS;
 }
 
+/*
+ * 逐字节读取 Flash 中第 index 个 screenId（小端）。
+ * screenIds 数组从结构体偏移 8 开始。
+ */
+static uint32_t App_ReadFlashScreenId(const volatile uint8_t *pFlash, uint32_t index)
+{
+    const volatile uint8_t *p = pFlash + 8U + index * 4U;
+
+    return ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[1] << 8)  | ((uint32_t)p[0]);
+}
+
+/*
+ * 校验 Flash 中的页面链表数据是否可用。
+ *
+ * 过去只看 magic + version + 数量范围，导致旧固件写入的 3 页数据
+ * （FRAME/WINDOW/EDIT，EDIT 隐藏）在新固件里仍被当成有效，中文页
+ * 因此永远不会被构进链表 —— 表现就是只能在前两个按钮页之间切换。
+ *
+ * 现在额外要求：
+ *   1. 页面数量必须等于当前默认页面数；
+ *   2. 每一个默认页面（含中文页）都必须在 Flash 数据中出现；
+ * 任何一条不满足都判定为脏数据，回退到工厂默认链表。
+ */
 static BaseType_t App_IsFlashDataValid(void)
 {
     AppScreenFlashData data;
     volatile const uint8_t *pFlash = (const uint8_t *)APP_FLASH_ADDR;
+    uint32_t i;
+    uint32_t j;
+    uint32_t id;
+    uint32_t foundMask = 0U;
 
     data.magic   = ((uint32_t)pFlash[3] << 24) | ((uint32_t)pFlash[2] << 16) |
                    ((uint32_t)pFlash[1] << 8)  | ((uint32_t)pFlash[0]);
@@ -367,7 +405,28 @@ static BaseType_t App_IsFlashDataValid(void)
     {
         return pdFAIL;
     }
-    if ((data.screenCount == 0U) || (data.screenCount > APP_MAX_RUNTIME_NODES))
+    /* 数量必须与工厂默认一致，缺页的旧数据一律失效 */
+    if (data.screenCount != APP_SCREEN_COUNT_DEFAULT)
+    {
+        return pdFAIL;
+    }
+
+    /* 逐个核对：Flash 中出现的 ID 必须属于当前默认页面集合 */
+    for (i = 0U; i < data.screenCount; i++)
+    {
+        id = App_ReadFlashScreenId(pFlash, i);
+        for (j = 0U; j < APP_SCREEN_COUNT_DEFAULT; j++)
+        {
+            if (id == gFactoryScreens[j].screenId)
+            {
+                foundMask |= (1UL << j);
+                break;
+            }
+        }
+    }
+
+    /* 每一个默认页面都必须出现（foundMask 低位全为 1） */
+    if (foundMask != ((1UL << APP_SCREEN_COUNT_DEFAULT) - 1UL))
     {
         return pdFAIL;
     }
@@ -621,6 +680,51 @@ static AppScreenNode *App_FindNodeById(uint32_t screenId)
     return NULL;
 }
 
+/*
+ * 运行时保险：确认所有默认页面（尤其新增的中文页）都在链表中且可见。
+ * 只要有一个缺失或被隐藏，就用工厂默认数据强制重建整条链。
+ *
+ * 这样即使 Flash 里残留了旧版本的页面顺序数据，或未来新增页面时漏改
+ * 持久化数据，也不会出现"某个页面永远滑不到"的问题。
+ */
+static void App_EnsureDefaultScreensVisible(void)
+{
+    uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
+    uint32_t i;
+    BaseType_t needRebuild = pdFALSE;
+
+    for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+    {
+        AppScreenNode *pNode = App_FindNodeById(gFactoryScreens[i].screenId);
+
+        /* 节点必须存在且有创建函数 */
+        if ((pNode == NULL) || (pNode->create == NULL))
+        {
+            needRebuild = pdTRUE;
+            break;
+        }
+        /* 设计上可见的页面（如中文页）必须真的可见；EDIT 这类
+         * 设计上隐藏的页面不检查可见性，只要求节点存在即可。 */
+        if ((gFactoryScreens[i].isHidden == 0U) && (pNode->isHidden != 0U))
+        {
+            needRebuild = pdTRUE;
+            break;
+        }
+    }
+
+    if (needRebuild != pdTRUE)
+    {
+        return;
+    }
+
+    for (i = 0U; i < APP_SCREEN_COUNT_DEFAULT; i++)
+    {
+        factoryIds[i] = gFactoryScreens[i].screenId;
+    }
+    App_BuildCircularList(factoryIds, APP_SCREEN_COUNT_DEFAULT);
+    App_ApplyFactoryScreenFlags();
+}
+
 static BaseType_t App_FindVisibleNeighbor(const AppScreenNode *pStart, int direction, AppScreenNode **ppNode)
 {
     AppScreenNode *pNode;
@@ -721,6 +825,8 @@ static void App_RegisterDefaultScreens(void)
                        AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_WINDOW));
     App_RegisterScreen(&gEditScreenNode, APP_SCREEN_ID_EDIT,
                        AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_EDIT));
+    App_RegisterScreen(&gChineseScreenNode, APP_SCREEN_ID_CHINESE,
+                       AppDisplay_GetScreenCreateFunc(APP_SCREEN_ID_CHINESE));
 
     /* 编辑框页面保留在链表里，允许按 ID 打开，但常规前后翻页时跳过。 */
     gEditScreenNode.isHidden = 1U;
@@ -792,6 +898,12 @@ void LCD_task(void *pvParameters)
      */
     AppDisplay_Init();
 
+#if (APP_FONT_STORE_ENABLE)
+    /* 外部字库：初始化 W25Q128 + 首次写入 XBF 字库 + 创建 emWin 字体。
+     * 必须在 GUI_Init（由 AppDisplay_Init 完成）之后调用。 */
+    (void)FontStore_GUI_Init();
+#endif
+
     Gesture_Init(OnGestureDetected);
     AppDisplay_OnReady();
 
@@ -800,6 +912,10 @@ void LCD_task(void *pvParameters)
 
     /* 2. 从 Flash 重建循环链表（包含节点注册 + 循环链接） */
     App_BuildFromFlash();
+
+    /* 2b. 保险：确保新增的中文页等默认页面一定在链表中且可见，
+     *     否则用工厂默认重建。防止旧 Flash 数据导致页面滑不到。 */
+    App_EnsureDefaultScreensVisible();
 
     /* 3. 显示第一个页面 */
     if (gpCurrentScreen != NULL)

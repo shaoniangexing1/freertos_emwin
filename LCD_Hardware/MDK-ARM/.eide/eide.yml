@@ -61,6 +61,8 @@ virtualFolder:
             - path: ../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_spi_ex.c
             - path: ../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_uart.c
             - path: ../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_uart_ex.c
+            - path: ../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_ll_dlyb.c
+            - path: ../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_xspi.c
           folders: []
         - name: CMSIS
           files:
@@ -76,6 +78,7 @@ virtualFolder:
         - path: Inf/Inf_ST7789_LCD.c
         - path: Inf/Inf_Touch_gesture.c
         - path: Inf/Inf_FT6236.c
+        - path: Inf/Inf_W25Q128.c
       folders: []
     - name: BSP
       files:
@@ -97,6 +100,19 @@ virtualFolder:
             - path: Middel/AppDisplay/AppDisplay.h
             - path: Middel/AppDisplay/AppDisplay_EMWIN.c
             - path: Middel/AppDisplay/AppDisplay_LVGL.c
+          folders: []
+        - name: FontStore
+          files:
+            - path: Middel/FontStore/FontStore_Config.h
+            - path: Middel/FontStore/FontStore.h
+            - path: Middel/FontStore/FontStore_Manager.c
+            - path: Middel/FontStore/FontStore_QSPI.c
+            - path: Middel/FontStore/FontStore_XIP.c
+            - path: Middel/FontStore/FontStore_FontWrite.c
+            - path: Middel/FontStore/FontStore_GUI.h
+            - path: Middel/FontStore/FontStore_GUI.c
+            - path: Middel/FontStore/FontData_XBF.h
+            - path: Middel/FontStore/FontData_XBF.c
           folders: []
         - name: FreeRtos
           files:
@@ -138,6 +154,7 @@ virtualFolder:
                 - path: Middel/emwin/GUI_NEW_Block/Show_Image.c
                 - path: Middel/emwin/GUI_NEW_Screen/GUI_Frame_Button_count.c
                 - path: Middel/emwin/GUI_NEW_Screen/GUI_Win_Button_count.c
+                - path: Middel/emwin/GUI_NEW_Screen/GUI_Chinese_Display.c
               folders: []
     - name: Com
       files:
@@ -179,6 +196,7 @@ targets:
         - Com/cm_backtrace
         - Middel/Display
         - Middel/AppDisplay
+        - Middel/FontStore
         - .cmsis/include
         - RTE/_LCD_Hardware
       libList: []

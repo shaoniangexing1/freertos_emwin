@@ -1,0 +1,128 @@
+/*********************************************************************
+ *                                                                    *
+ *                中文显示页面（使用 FontStore XBF 字库）              *
+ *                                                                    *
+ *********************************************************************/
+/*
+ * 页面通过 FontStore 中间层获取 XBF 字体，不直接依赖 W25Q128/QSPI 后端。
+ * 中文字符串用 \x 转义写 UTF-8 字节，避免源文件编码/编译器设置导致乱码：
+ *   "你好杨凯凯" 的 UTF-8 编码：
+ *     你 E4 BD A0  好 E5 A5 BD  杨 E6 9D A8  凯 E5 87 AF  凯 E5 87 AF
+ * emWin 已在 FontStore_GUI_Init() 中调用 GUI_UC_SetEncodeUTF8()，
+ * 会把这些字节解码成 Unicode 码点，再经 XBF 回调从 W25Q128 取字模。
+ */
+
+#include "ComGlobal.h"
+#include "TEXT.h"
+#include "app.h"
+#include "FontStore_GUI.h"
+
+/*------------------------------ 控件 ID ------------------------------*/
+#define ID_CHINESE_WIN     (GUI_ID_USER + 0x00)
+#define ID_CHINESE_TITLE   (GUI_ID_USER + 0x01)
+#define ID_CHINESE_TEXT    (GUI_ID_USER + 0x02)
+#define ID_CHINESE_SUBTITLE (GUI_ID_USER + 0x03)
+#define ID_CHINESE_HINT    (GUI_ID_USER + 0x04)
+
+/* 屏幕尺寸统一取显示配置 */
+#define WIN_WIDTH  DISPLAY_WIDTH
+#define WIN_HEIGHT DISPLAY_HEIGHT
+
+/*------------------------------ 中文文本（UTF-8 转义） --------------*/
+/* "你好杨凯凯" */
+#define CN_GREETING  "\xE4\xBD\xA0\xE5\xA5\xBD\xE6\x9D\xA8\xE5\x87\xAF\xE5\x87\xAF"
+/* "中文显示测试" */
+#define CN_SUBTITLE  "\xE4\xB8\xAD\xE6\x96\x87\xE6\x98\xBE\xE7\xA4\xBA\xE6\xB5\x8B\xE8\xAF\x95"
+
+/*------------------------------ 控件创建表 --------------------------*/
+static const GUI_WIDGET_CREATE_INFO _aChineseCreate[] = {
+    {WINDOW_CreateIndirect, "Chinese", ID_CHINESE_WIN,
+     0, 0, WIN_WIDTH, WIN_HEIGHT, 0, 0x0, 0},
+    {TEXT_CreateIndirect, "title", ID_CHINESE_TITLE,
+     0, 12, WIN_WIDTH, 24, 0, 0x64, 0},
+    {TEXT_CreateIndirect, "greeting", ID_CHINESE_TEXT,
+     0, 80, WIN_WIDTH, 40, 0, 0x64, 0},
+    {TEXT_CreateIndirect, "subtitle", ID_CHINESE_SUBTITLE,
+     0, 130, WIN_WIDTH, 30, 0, 0x64, 0},
+    {TEXT_CreateIndirect, "hint", ID_CHINESE_HINT,
+     0, 200, WIN_WIDTH, 20, 0, 0x64, 0},
+};
+
+/*------------------------------ 回调 --------------------------------*/
+static void _cbChinese(WM_MESSAGE *pMsg)
+{
+    WM_HWIN hItem;
+    const GUI_FONT *pXbfFont;
+    GestureType gesture_type;
+
+    switch (pMsg->MsgId)
+    {
+    case WM_INIT_DIALOG:
+        pXbfFont = (const GUI_FONT *)FontStore_GUI_GetFont();
+
+        /* 页面标题：用系统ASCII字体 */
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_TITLE);
+        TEXT_SetFont(hItem, GUI_FONT_16_1);
+        TEXT_SetText(hItem, "FontStore XBF Demo");
+        TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
+        TEXT_SetTextColor(hItem, GUI_BLACK);
+
+        /* 中文主文本：你好杨凯凯，用 XBF 中文字体 */
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_TEXT);
+        if (pXbfFont != NULL)
+        {
+            TEXT_SetFont(hItem, pXbfFont);
+        }
+        TEXT_SetText(hItem, CN_GREETING);
+        TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
+        TEXT_SetTextColor(hItem, GUI_BLACK);
+
+        /* 中文副标题：中文显示测试 */
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_SUBTITLE);
+        if (pXbfFont != NULL)
+        {
+            TEXT_SetFont(hItem, pXbfFont);
+        }
+        TEXT_SetText(hItem, CN_SUBTITLE);
+        TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
+        TEXT_SetTextColor(hItem, GUI_BLACK);
+
+        /* 操作提示 */
+        hItem = WM_GetDialogItem(pMsg->hWin, ID_CHINESE_HINT);
+        TEXT_SetFont(hItem, GUI_FONT_13_1);
+        TEXT_SetText(hItem, "Swipe left/right to switch");
+        TEXT_SetTextAlign(hItem, GUI_TA_HCENTER | GUI_TA_VCENTER);
+        TEXT_SetTextColor(hItem, GUI_BLACK);
+        break;
+
+    case APP_DISPLAY_KEY_MESSAGE_ID:
+        gesture_type = (GestureType)((pMsg->Data.v >> 16) & 0xFF);
+
+        switch (gesture_type)
+        {
+        case GESTURE_SWIPE_LEFT:
+            App_SwitchToNextScreen();
+            goto ret;
+        case GESTURE_SWIPE_RIGHT:
+            App_SwitchToPrevScreen();
+            goto ret;
+        default:
+            break;
+        }
+        break;
+
+    default:
+        WM_DefaultProc(pMsg);
+        break;
+    }
+
+ret:
+    return;
+}
+
+/*------------------------------ 创建页面 ----------------------------*/
+WM_HWIN emwin_CreateChineseDisplay(void)
+{
+    return GUI_CreateDialogBox(_aChineseCreate, GUI_COUNTOF(_aChineseCreate),
+                               _cbChinese, WM_HBKWIN, 0, 0);
+}

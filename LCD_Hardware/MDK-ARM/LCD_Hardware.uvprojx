@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H562xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace;./Middel/Display;./Middel/AppDisplay</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc;../Drivers/STM32H5xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H5xx/Include;../Drivers/CMSIS/Include;./Inf;./BSP;./Middel/freertos;./Middel/freertos/include;./Middel/freertos/portable;./App;./Middel/emwin/Config;./Middel/emwin/Inc;./Middel/emwin/Lib/ARM;./Middel/emwin/OS;./Middel/emwin/GUI_NEW_Block;./Com;.\Com\cm_backtrace;./Middel/Display;./Middel/AppDisplay;./Middel/FontStore</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1489,6 +1489,52 @@
               </FileOption>
             </File>
             <File>
+              <FileName>stm32h5xx_ll_dlyb.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_ll_dlyb.c</FilePath>
+              <FileOption>
+                <CommonProperty>
+                  <UseCPPCompiler>2</UseCPPCompiler>
+                  <RVCTCodeConst>0</RVCTCodeConst>
+                  <RVCTZI>0</RVCTZI>
+                  <RVCTOtherData>0</RVCTOtherData>
+                  <ModuleSelection>0</ModuleSelection>
+                  <IncludeInBuild>1</IncludeInBuild>
+                  <AlwaysBuild>2</AlwaysBuild>
+                  <GenerateAssemblyFile>2</GenerateAssemblyFile>
+                  <AssembleAssemblyFile>2</AssembleAssemblyFile>
+                  <PublicsOnly>2</PublicsOnly>
+                  <StopOnExitCode>11</StopOnExitCode>
+                  <CustomArgument></CustomArgument>
+                  <IncludeLibraryModules></IncludeLibraryModules>
+                  <EntryPoint></EntryPoint>
+                </CommonProperty>
+              </FileOption>
+            </File>
+            <File>
+              <FileName>stm32h5xx_hal_xspi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_xspi.c</FilePath>
+              <FileOption>
+                <CommonProperty>
+                  <UseCPPCompiler>2</UseCPPCompiler>
+                  <RVCTCodeConst>0</RVCTCodeConst>
+                  <RVCTZI>0</RVCTZI>
+                  <RVCTOtherData>0</RVCTOtherData>
+                  <ModuleSelection>0</ModuleSelection>
+                  <IncludeInBuild>1</IncludeInBuild>
+                  <AlwaysBuild>2</AlwaysBuild>
+                  <GenerateAssemblyFile>2</GenerateAssemblyFile>
+                  <AssembleAssemblyFile>2</AssembleAssemblyFile>
+                  <PublicsOnly>2</PublicsOnly>
+                  <StopOnExitCode>11</StopOnExitCode>
+                  <CustomArgument></CustomArgument>
+                  <IncludeLibraryModules></IncludeLibraryModules>
+                  <EntryPoint></EntryPoint>
+                </CommonProperty>
+              </FileOption>
+            </File>
+            <File>
               <FileName>stm32h5xx_hal_uart_ex.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Drivers/STM32H5xx_HAL_Driver/Src/stm32h5xx_hal_uart_ex.c</FilePath>
@@ -1652,6 +1698,76 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>Inf/W25Q128</GroupName>
+          <Files>
+            <File>
+              <FileName>Inf_W25Q128.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Inf\Inf_W25Q128.h</FilePath>
+            </File>
+            <File>
+              <FileName>Inf_W25Q128.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Inf\Inf_W25Q128.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Mid/FontStore</GroupName>
+          <Files>
+            <File>
+              <FileName>FontStore_Config.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_Config.h</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\FontStore\FontStore.h</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_Manager.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_Manager.c</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_QSPI.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_QSPI.c</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_XIP.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_XIP.c</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_FontWrite.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_FontWrite.c</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_GUI.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_GUI.h</FilePath>
+            </File>
+            <File>
+              <FileName>FontStore_GUI.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontStore_GUI.c</FilePath>
+            </File>
+            <File>
+              <FileName>FontData_XBF.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Middel\FontStore\FontData_XBF.h</FilePath>
+            </File>
+            <File>
+              <FileName>FontData_XBF.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\FontStore\FontData_XBF.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>Mid/FreeRtos</GroupName>
           <Files>
             <File>
@@ -1788,6 +1904,11 @@
               <FileName>GUI_Win_Button_count.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Middel\emwin\GUI_NEW_Screen\GUI_Win_Button_count.c</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Chinese_Display.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Middel\emwin\GUI_NEW_Screen\GUI_Chinese_Display.c</FilePath>
             </File>
           </Files>
         </Group>

@@ -42,7 +42,10 @@ typedef struct
 /*------------------------------ Flash 布局 ------------------------------*/
 
 #define APP_FLASH_MAGIC          0xA5C33E7BU
-#define APP_FLASH_VERSION        0x0100U
+/* v1.1: 新增中文显示页
+ * v1.2: 强化页面数据校验（旧固件曾把 3 页链表写入 Flash，导致本版本
+ *       仍把它当成有效数据，中文页无法进入链表）。升级版本号强制失效。 */
+#define APP_FLASH_VERSION        0x0102U
 
 /* 页面 ID 与默认数量由 AppDisplay.h 统一定义 */
 

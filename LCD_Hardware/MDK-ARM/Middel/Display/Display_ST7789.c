@@ -11,12 +11,12 @@
  *
  * 坐标映射保持原样：逻辑 (x, y) -> 面板 (column=y, row=x)。
  *
- * 相比上一版的改动：
- *   1. SPI2 时钟按 DISPLAY_SPI_PRESCALER_DIV 降低，默认 15.625MHz；
- *   2. 整帧按 DISPLAY_FLUSH_SYNC_ROWS 行分块，每块重新下发地址窗口，
- *      一旦传输中出现字节错位，错误只影响当前块，不会整屏错位成雪花；
- *   3. CS/DC 翻转后插入 NOP 作为建立时间，适配杜邦线较慢的边沿；
- *   4. 每个块单独一次 CS 事务，块间留出极短恢复时间。
+ * 时序要点（实测结论，勿随意合并命令）：
+ *   1. CASET/RASET/RAMWR 之间必须各自 CS 拉高一次作为命令结束标志。
+ *      曾尝试把三条命令合并到单次 CS 事务，结果花屏从"偶发"变成"必发"，
+ *      说明该模块依赖 CS 上升沿锁存命令，合并会破坏协议解析。
+ *   2. 每个 CS/DC 翻转后插入 NOP 建立时间，消除杜邦线慢边沿造成的偶发误码。
+ *   3. 像素数据阶段 CS 保持低、DC 保持高，连续发完一个分块。
  */
 
 static uint8_t s_txBuffer[DISPLAY_FLUSH_ROWS * DISPLAY_WIDTH * 2U];
@@ -46,18 +46,64 @@ static void ST7789_LineSettle(void)
     }
 }
 
-/* 开始一个 RAMWR 块：设置窗口后拉低 CS，进入数据模式 */
-static void ST7789_BeginBlock(uint16_t col0, uint16_t row0,
-                              uint16_t col1, uint16_t row1)
+/* 发送一条命令：每条命令单独占用一次 CS 事务，边沿后留建立时间 */
+static void ST7789_SendCmd(uint8_t cmd)
 {
-    ST7789_LCD_Address_Set(col0, row0, col1, row1);
+    LCD_ST7789_CS_HIGH;
+    ST7789_LineSettle();
+    LCD_ST7789_DCorRS_LOW;
+    ST7789_LineSettle();
+    LCD_ST7789_CS_LOW;
+    ST7789_LineSettle();
+    (void)HAL_SPI_Transmit(&hspi2, &cmd, 1U, 100U);
+    ST7789_LineSettle();
+    LCD_ST7789_CS_HIGH;
+    ST7789_LineSettle();
+}
+
+/* 发送一个 16 位参数：CASET/RASET 的每个参数单独一次 CS 事务 */
+static void ST7789_SendData16(uint16_t dat)
+{
+    uint8_t param[2];
+
+    param[0] = (uint8_t)(dat >> 8);
+    param[1] = (uint8_t)(dat & 0xFFU);
+
+    LCD_ST7789_CS_HIGH;
+    ST7789_LineSettle();
+    LCD_ST7789_DCorRS_HIGH;
+    ST7789_LineSettle();
+    LCD_ST7789_CS_LOW;
+    ST7789_LineSettle();
+    (void)HAL_SPI_Transmit(&hspi2, param, 2U, 100U);
+    ST7789_LineSettle();
+    LCD_ST7789_CS_HIGH;
+    ST7789_LineSettle();
+}
+
+/* 设置地址窗口：面板列=逻辑 y，面板行=逻辑 x */
+static void ST7789_SetWindow(uint16_t col0, uint16_t row0,
+                             uint16_t col1, uint16_t row1)
+{
+    ST7789_SendCmd(0x2AU);
+    ST7789_SendData16(col0);
+    ST7789_SendData16(col1);
+    ST7789_SendCmd(0x2BU);
+    ST7789_SendData16(row0);
+    ST7789_SendData16(row1);
+    ST7789_SendCmd(0x2CU);
+}
+
+/* 开始数据阶段：RAMWR 之后 CS 拉低、DC=1，连续写像素 */
+static void ST7789_BeginData(void)
+{
     LCD_ST7789_DCorRS_HIGH;
     ST7789_LineSettle();
     LCD_ST7789_CS_LOW;
     ST7789_LineSettle();
 }
 
-static void ST7789_EndBlock(void)
+static void ST7789_EndData(void)
 {
     ST7789_LineSettle();
     LCD_ST7789_CS_HIGH;
@@ -135,13 +181,14 @@ void DISPLAY_Drv_FlushFrame(const void *pFrame, uint16_t width, uint16_t height)
             rows = DISPLAY_FLUSH_SYNC_ROWS;
         }
 
-        /* 每块重新下发窗口：逻辑 x=面板 row，逻辑 y=面板 column */
-        ST7789_BeginBlock(0U, rowStart,
-                          (uint16_t)(width - 1U), (uint16_t)(rowStart + rows - 1U));
+        /* 每块重设窗口：逻辑 x=面板 row，逻辑 y=面板 column */
+        ST7789_SetWindow(0U, rowStart,
+                         (uint16_t)(width - 1U), (uint16_t)(rowStart + rows - 1U));
         FillTransposedRows(pSrc, width, rowStart, rows, 0U, width);
+        ST7789_BeginData();
         (void)HAL_SPI_Transmit(&hspi2, s_txBuffer,
                                (uint16_t)(rows * width * 2U), 100U);
-        ST7789_EndBlock();
+        ST7789_EndData();
     }
 }
 
@@ -179,11 +226,12 @@ void DISPLAY_Drv_FlushRect(const void *pFrame, uint16_t width, uint16_t height,
             rows = DISPLAY_FLUSH_SYNC_ROWS;
         }
 
-        ST7789_BeginBlock(y0, row, y1, (uint16_t)(row + rows - 1U));
+        ST7789_SetWindow(y0, row, y1, (uint16_t)(row + rows - 1U));
         FillTransposedRows(pSrc, width, row, rows, y0, cols);
+        ST7789_BeginData();
         (void)HAL_SPI_Transmit(&hspi2, s_txBuffer,
                                (uint16_t)(rows * cols * 2U), 100U);
-        ST7789_EndBlock();
+        ST7789_EndData();
     }
 }
 

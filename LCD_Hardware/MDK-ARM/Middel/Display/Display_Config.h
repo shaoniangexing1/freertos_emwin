@@ -38,9 +38,9 @@
  * DISPLAY_CS_SETUP_NOP : CS/DC 翻转后到 SCK 首个边沿之间的空指令数
  *   给杜邦线慢边沿留出建立时间，8~16 比较合适。
  */
-#define DISPLAY_SPI_PRESCALER_DIV   8U
+#define DISPLAY_SPI_PRESCALER_DIV   16U
 #define DISPLAY_FLUSH_SYNC_ROWS     16U
-#define DISPLAY_CS_SETUP_NOP        12U
+#define DISPLAY_CS_SETUP_NOP        24U
 /* SPI 引脚驱动强度：0=LOW 1=MEDIUM 2=HIGH 3=VERY_HIGH
  * 杜邦线建议 2(HIGH)；极短排线可设 3(VERY_HIGH) 换取更快边沿 */
 #define DISPLAY_SPI_GPIO_SPEED      2U
