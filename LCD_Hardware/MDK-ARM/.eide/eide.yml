@@ -79,11 +79,13 @@ virtualFolder:
         - path: Inf/Inf_Touch_gesture.c
         - path: Inf/Inf_FT6236.c
         - path: Inf/Inf_W25Q128.c
+        - path: Inf/Inf_Beep.c
       folders: []
     - name: BSP
       files:
         - path: BSP/I2C.c
         - path: BSP/BSP_ST7785_SPI.c
+        - path: BSP/BSP_Beep.c
       folders: []
     - name: Mid
       files: []

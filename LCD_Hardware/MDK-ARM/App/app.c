@@ -5,25 +5,25 @@
 #if (APP_FONT_STORE_ENABLE)
 #include "FontStore_GUI.h"
 #endif
+#include "Inf_Beep.h"
+
+/*
+ * 应用主文件（App 层）。
+ *
+ * 本文件集中放所有 FreeRTOS 任务（LCD / Touch / Beep）的实现，以及页面
+ * 管理器（页面链表、工厂默认数据、切页处理）与 app_start。任务宏、栈大小、
+ * 优先级、句柄与入口声明集中在 app.h。
+ * 供任务层调用的接口在 app.h 中声明，对应符号在本文件内为非 static。
+ */
 
 /*===============================================================
- *  任务声明
+ *  全局变量（extern 声明在 app.h）
  *===============================================================*/
-void LCD_task(void *pvParameters);
 TaskHandle_t LCD_Task_Handler;
-#define LCD_TASK_STACK_SIZE 8194
-#define LCD_TASK_PRIORITY 2
-
-void Touch_task(void *pvParameters);
 TaskHandle_t TOUCH_Task_Handler;
-#define LTOUCH_TASK_STACK_SIZE 2048
-#define TOUCH_TASK_PRIORITY 3
-#define TOUCH_SAMPLE_INTERVAL_MS 10U
+TaskHandle_t App_Beep_Task_Handler = NULL;
 
-/*===============================================================
- *  全局变量
- *===============================================================*/
-static AppDisplayHandle hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
+AppDisplayHandle hPublicScreen = APP_DISPLAY_HANDLE_INVALID;
 QueueHandle_t AppInputQueueHandle; // 与具体 UI 框架无关的输入事件队列
 
 /*
@@ -32,8 +32,7 @@ QueueHandle_t AppInputQueueHandle; // 与具体 UI 框架无关的输入事件�
  * 后一条通知会覆盖前一条，中间的切页被整段吞掉（表现为"好几下无响应，
  * 然后突然切一次"）。队列保证每一滑都对应一次切页。
  */
-static QueueHandle_t gSwitchQueueHandle;
-#define APP_SWITCH_QUEUE_LENGTH 8U
+QueueHandle_t gSwitchQueueHandle;
 
 /*===============================================================
  *  页面链表 — 运行时节点池（循环双向链表）
@@ -41,7 +40,7 @@ static QueueHandle_t gSwitchQueueHandle;
 #define APP_MAX_RUNTIME_NODES  8
 
 static AppScreenNode *gpScreenListHead  = NULL;
-static AppScreenNode *gpCurrentScreen   = NULL;
+AppScreenNode *gpCurrentScreen          = NULL;
 /*
  * 按 screenId 升序保存节点指针，用于二分查找。
  * 链表负责页面顺序，索引负责按 ID 快速定位。
@@ -114,9 +113,10 @@ static AppScreenNode * const gKnownScreenNodes[APP_SCREEN_COUNT_DEFAULT] = {
 };
 
 /*===============================================================
- *  内部函数声明
+ *  函数声明
+ *  供任务层调用的接口（见 app.h）为非 static；其余为页面管理内部函数。
  *===============================================================*/
-static void OnGestureDetected(GestureType type, int x, int y);
+void OnGestureDetected(GestureType type, int x, int y);
 
 static AppScreenNode *App_AllocNode(void);
 static void App_FreeNode(AppScreenNode *pNode);
@@ -124,13 +124,13 @@ static void App_DestroyAllNodes(void);
 static void App_RebuildIdIndex(void);
 static void App_BuildCircularList(const uint32_t *pIds, uint32_t count);
 static void App_ApplyFactoryScreenFlags(void);
-static AppScreenNode *App_FindNodeById(uint32_t screenId);
-static void App_ProcessScreenSwitch(uint32_t notifyValue);
-static void App_RegisterDefaultScreens(void);
-static void App_BuildFactoryDefaultList(void);
-static BaseType_t App_SwitchBySwipe(int direction);
+AppScreenNode *App_FindNodeById(uint32_t screenId);
+void App_ProcessScreenSwitch(uint32_t notifyValue);
+void App_RegisterDefaultScreens(void);
+void App_BuildFactoryDefaultList(void);
+BaseType_t App_SwitchBySwipe(int direction);
 static AppScreenNode *App_FindKnownNodeByPointer(uint32_t value);
-static void App_SyncSwipeIndex(const AppScreenNode *pNode);
+void App_SyncSwipeIndex(const AppScreenNode *pNode);
 static BaseType_t App_PostSwitchRequest(const AppScreenNode *pNode);
 
 /* GUI 局部刷新接口已迁移到 AppDisplay 抽象层，见 AppDisplay.h */
@@ -323,7 +323,7 @@ BaseType_t App_RegisterScreen(AppScreenNode *pNode, uint32_t screenId, AppDispla
     return pdPASS;
 }
 
-static AppScreenNode *App_FindNodeById(uint32_t screenId)
+AppScreenNode *App_FindNodeById(uint32_t screenId)
 {
     int32_t left = 0;
     int32_t right = (int32_t)gScreenIndexCount - 1;
@@ -360,7 +360,7 @@ static AppScreenNode *App_FindNodeById(uint32_t screenId)
  * 工厂默认数据是编译期常量，构链结果确定：
  *   FRAME -> WINDOW -> CHINESE -> EDIT(隐藏) -> 回到 FRAME
  */
-static void App_BuildFactoryDefaultList(void)
+void App_BuildFactoryDefaultList(void)
 {
     uint32_t factoryIds[APP_SCREEN_COUNT_DEFAULT];
     uint32_t i;
@@ -397,7 +397,7 @@ static AppScreenNode *App_FindKnownNodeByPointer(uint32_t value)
 }
 
 /* 把滑动游标同步到指定节点，保证随后左右滑从该页接续 */
-static void App_SyncSwipeIndex(const AppScreenNode *pNode)
+void App_SyncSwipeIndex(const AppScreenNode *pNode)
 {
     uint32_t i;
 
@@ -446,7 +446,7 @@ static BaseType_t App_PostSwitchRequest(const AppScreenNode *pNode)
  * 不读取 gpCurrentScreen 反推位置，不经过 screenId / ID 索引 / 循环链表。
  * 通知值直接携带目标节点指针，LCD 任务据此创建页面。
  */
-static BaseType_t App_SwitchBySwipe(int direction)
+BaseType_t App_SwitchBySwipe(int direction)
 {
     AppScreenNode *pTarget;
 
@@ -484,7 +484,7 @@ static BaseType_t App_SwitchBySwipe(int direction)
  *  注意：这里不构建循环，仅注册节点；
  *  循环由 App_BuildFactoryDefaultList() 按工厂默认数据构建。
  *===============================================================*/
-static void App_RegisterDefaultScreens(void)
+void App_RegisterDefaultScreens(void)
 {
     /*
      * 页面创建函数由应用显示中间层提供：
@@ -507,7 +507,7 @@ static void App_RegisterDefaultScreens(void)
 /*===============================================================
  *  页面切换统一处理
  *===============================================================*/
-static void App_ProcessScreenSwitch(uint32_t notifyValue)
+void App_ProcessScreenSwitch(uint32_t notifyValue)
 {
     AppScreenNode *pTargetScreen;
 
@@ -555,36 +555,20 @@ static void App_ProcessScreenSwitch(uint32_t notifyValue)
 }
 
 /*===============================================================
- *  任务入口
- *===============================================================*/
-void app_start(void)
-{
-    AppInputQueueHandle = xQueueCreate(16, sizeof(AppDisplayEvent));
-    configASSERT(AppInputQueueHandle != NULL);
-
-    gSwitchQueueHandle = xQueueCreate(APP_SWITCH_QUEUE_LENGTH, sizeof(uint32_t));
-    configASSERT(gSwitchQueueHandle != NULL);
-
-    xTaskCreate(LCD_task,          "LCD_Task",   LCD_TASK_STACK_SIZE,
-                NULL, LCD_TASK_PRIORITY,   &LCD_Task_Handler);
-    xTaskCreate(Touch_task,        "Touch_Task", LTOUCH_TASK_STACK_SIZE,
-                NULL, TOUCH_TASK_PRIORITY, &TOUCH_Task_Handler);
-
-    vTaskStartScheduler();
-}
-
-/*===============================================================
- *  字库首次写入的看门狗钩子（覆盖 Inf_W25Q128.c 的弱符号）
+ *  FreeRTOS 任务实现（全部集中在 app.c）
  *
- *  完整 GB2312 字库约 647KB，首次擦除 + 页写 + 回读校验耗时较长，
- *  可能超过 IWDG 约 16s 的超时。W25Q128 驱动在每次扇区擦除、
- *  页写和回读校验块后调用 W25Q128_Yield()，这里负责喂狗。
+ *  LCD_task       —— 显示/页面调度：UI 与字库初始化、首屏、切页队列、
+ *                     输入事件分发、GUI 刷新与喂狗。
+ *  Touch_task     —— FT6236 周期采样 + INT 加速，驱动手势状态机。
+ *  App_Beep_Task  —— 有源蜂鸣器生日歌节奏播放（低优先级，全 vTaskDelay 让出）。
+ *
+ *  栈大小/优先级/句柄/入口声明见 app.h，业务分层仍遵循
+ *  App（本文件）→ Inf → BSP，本文件不直接操作硬件寄存器。
  *===============================================================*/
-void W25Q128_Yield(void)
-{
-    HAL_IWDG_Refresh(&hiwdg);
-}
 
+/*---------------------------------------------------------------
+ *  LCD 显示任务
+ *---------------------------------------------------------------*/
 void LCD_task(void *pvParameters)
 {
     uint32_t notifyValue = 0;
@@ -614,7 +598,6 @@ void LCD_task(void *pvParameters)
 
     /* 2. 无条件按工厂默认构建 4 页循环链（不再读 Flash 持久化数据） */
     App_BuildFactoryDefaultList();
-
 
     /* 2c. 启动首屏直接显示中文文字页：上电即可确认该页能正常绘制。
      *     之后左右滑仍在 FRAME / WINDOW / CHINESE 之间循环（EDIT 隐藏跳过）。 */
@@ -685,6 +668,9 @@ void LCD_task(void *pvParameters)
     }
 }
 
+/*---------------------------------------------------------------
+ *  触摸采样任务
+ *---------------------------------------------------------------*/
 /* 读取一次触摸并驱动手势状态机。
  * 采样由 Touch_task 周期性调用（INT 只用于提前唤醒），保证按下沿与释放沿
  * 一定会被捕获，不依赖某一次中断唤醒时的采样时机。 */
@@ -724,7 +710,143 @@ void Touch_task(void *pvParameters)
     }
 }
 
-static void OnGestureDetected(GestureType type, int x, int y)
+/*---------------------------------------------------------------
+ *  蜂鸣器播放任务 —— 生日歌节奏版（有源蜂鸣器）
+ *
+ *  有源蜂鸣器频率固定、不可变调，只能用"响/停时长"表达节奏。
+ *  播放任务是全 vTaskDelay 让出的低优先级任务，不抢占 LCD(2)/Touch(3)。
+ *---------------------------------------------------------------*/
+typedef struct
+{
+    uint16_t onMs;   /* 本音符响的时长 */
+    uint16_t offMs;  /* 本音符之后停顿的时长（句尾更长） */
+} BeepNote;
+
+/* 一拍的时长（毫秒）。想唱快一点调小、慢一点调大。
+ * 当前 4ms/拍（用户 2026-12-17 上板调试值）。
+ * 提示：4ms 太短、音符几乎连成一片；正常生日歌节奏建议 300~500ms/拍。 */
+#define BEEP_BEAT_MS   4U
+
+/*
+ * 《祝你生日快乐》节奏表（4 句，每句 6 个音）
+ *   每句音符时值：0.5 0.5 1 1 1 2（拍）
+ *   有源蜂鸣器所有音高相同，仅靠长短区分。
+ */
+static const BeepNote s_birthdayNotes[] =
+{
+    /* 第 1 句：祝你生日快乐 */
+    {BEEP_BEAT_MS / 2U, 40U}, {BEEP_BEAT_MS / 2U, 40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS,      40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS * 2U, 200U},
+
+    /* 第 2 句：祝你生日快乐 */
+    {BEEP_BEAT_MS / 2U, 40U}, {BEEP_BEAT_MS / 2U, 40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS,      40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS * 2U, 200U},
+
+    /* 第 3 句：祝你生日快乐 */
+    {BEEP_BEAT_MS / 2U, 40U}, {BEEP_BEAT_MS / 2U, 40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS,      40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS * 2U, 200U},
+
+    /* 第 4 句：祝你生日快乐（结尾音略长，表示结束） */
+    {BEEP_BEAT_MS / 2U, 40U}, {BEEP_BEAT_MS / 2U, 40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS,      40U},
+    {BEEP_BEAT_MS,      40U}, {BEEP_BEAT_MS * 3U, 400U},
+};
+
+#define BEEP_NOTE_COUNT  (sizeof(s_birthdayNotes) / sizeof(s_birthdayNotes[0]))
+
+void App_Beep_PlayBirthday(void)
+{
+    uint32_t i;
+
+    for (i = 0U; i < BEEP_NOTE_COUNT; i++)
+    {
+        BEEP_On();
+        vTaskDelay(pdMS_TO_TICKS(s_birthdayNotes[i].onMs));
+
+        BEEP_Off();
+        if (s_birthdayNotes[i].offMs > 0U)
+        {
+            vTaskDelay(pdMS_TO_TICKS(s_birthdayNotes[i].offMs));
+        }
+    }
+
+    /* 收尾确保关断（防止中途被打断留下长响） */
+    BEEP_Off();
+}
+
+void App_Beep_RequestPlay(void)
+{
+    if (App_Beep_Task_Handler != NULL)
+    {
+        (void)xTaskNotifyGive(App_Beep_Task_Handler);
+    }
+}
+
+void App_Beep_Task(void *pvParameters)
+{
+    (void)pvParameters;
+
+    BEEP_Init();
+    App_Beep_Task_Handler = xTaskGetCurrentTaskHandle();
+
+#if APP_BEEP_AUTO_PLAY_ON_BOOT
+    /* 稍等系统稳定（字库初始化等）后再播放一遍，避免上电阶段抢资源 */
+    vTaskDelay(pdMS_TO_TICKS(1500U));
+    App_Beep_PlayBirthday();
+#endif
+
+    for (;;)
+    {
+        /* 等待其他任务请求重播；播放过程本身不占用 CPU */
+        (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        App_Beep_PlayBirthday();
+    }
+}
+
+/*===============================================================
+ *  应用启动：创建任务（任务宏集中在 app.h，任务实现都在本文件）
+ *===============================================================*/
+void app_start(void)
+{
+    AppInputQueueHandle = xQueueCreate(16, sizeof(AppDisplayEvent));
+    configASSERT(AppInputQueueHandle != NULL);
+
+    gSwitchQueueHandle = xQueueCreate(APP_SWITCH_QUEUE_LENGTH, sizeof(uint32_t));
+    configASSERT(gSwitchQueueHandle != NULL);
+
+    xTaskCreate(LCD_task,          "LCD_Task",   LCD_TASK_STACK_SIZE,
+                NULL, LCD_TASK_PRIORITY,   &LCD_Task_Handler);
+    xTaskCreate(Touch_task,        "Touch_Task", TOUCH_TASK_STACK_SIZE,
+                NULL, TOUCH_TASK_PRIORITY, &TOUCH_Task_Handler);
+
+    /* 蜂鸣器播放任务（本文件内实现）：低优先级，上电自动播放
+     * 一遍生日歌节奏（可由 APP_BEEP_AUTO_PLAY_ON_BOOT 关闭）。播放全程
+     * vTaskDelay 让出 CPU，不影响显示刷新与触摸响应。 */
+    xTaskCreate(App_Beep_Task,     "App_Beep",   APP_BEEP_TASK_STACK_SIZE,
+                NULL, APP_BEEP_TASK_PRIORITY, NULL);
+
+    vTaskStartScheduler();
+}
+
+/*===============================================================
+ *  字库首次写入的看门狗钩子（覆盖 Inf_W25Q128.c 的弱符号）
+ *
+ *  完整 GB2312 字库约 647KB，首次擦除 + 页写 + 回读校验耗时较长，
+ *  可能超过 IWDG 约 16s 的超时。W25Q128 驱动在每次扇区擦除、
+ *  页写和回读校验块后调用 W25Q128_Yield()，这里负责喂狗。
+ *===============================================================*/
+void W25Q128_Yield(void)
+{
+    HAL_IWDG_Refresh(&hiwdg);
+}
+
+/*===============================================================
+ *  手势回调：把左右滑转成切页请求，其余事件投递输入队列
+ *===============================================================*/
+void OnGestureDetected(GestureType type, int x, int y)
 {
     AppDisplayEvent outMsg;
 
