@@ -1,9 +1,0 @@
-{
-    "files.associations": {
-        "i2c.h": "c",
-        "stdint.h": "c",
-        "gpio.h": "c",
-        "lcd.h": "c",
-        "spi.h": "c"
-    }
-}

@@ -1,0 +1,30 @@
+# IDE / 编辑器 / 工具链配置（仅本地，不提交）
+.cmsis/
+.eide/
+.vscode/
+
+# 工作区与本地说明文档
+.workbuddy/
+修改说明/
+W25Q128字库移植避坑.md
+
+# Keil / EIDE 编译产物
+*.o
+*.d
+*.axf
+*.hex
+*.map
+*.htm
+*.lnp
+*.dep
+*.s19
+*.objlist
+*.build_log.htm
+*.uvguix.*
+*.uvoptx
+JLinkLog.txt
+keil_*.log
+verify_build*.log
+
+# 保险：构建输出目录（若未被上面规则覆盖）
+**/build/
