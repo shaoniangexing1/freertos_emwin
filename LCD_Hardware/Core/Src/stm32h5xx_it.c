@@ -330,6 +330,15 @@ void USART1_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+
+/* ES8388 SAI TX DMA（GPDMA1_Channel0）：转调 BSP 层处理传输完成中断。
+ * 不在此 include BSP_ES8388.h，避免 Core 依赖 BSP 头；实现在 BSP_ES8388.c。 */
+extern void BSP_ES8388_SAI_DMA_IRQHandler(void);
+void GPDMA1_Channel0_IRQHandler(void)
+{
+  BSP_ES8388_SAI_DMA_IRQHandler();
+}
+
 void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin)
 {
   if (GPIO_Pin == KEY_0_Pin)

@@ -25,6 +25,7 @@ W25Q128字库移植避坑.md
 JLinkLog.txt
 keil_*.log
 verify_build*.log
+verify_*.log
 
 # 保险：构建输出目录（若未被上面规则覆盖）
 **/build/
